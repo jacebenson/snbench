@@ -1,6 +1,7 @@
 {
     "name": "now-sdk",
     "tool": "ServiceNow SDK CLI (now-sdk)",
+    "bin": "now-sdk",
     "homepage": "https://www.npmjs.com/package/@servicenow/sdk",
     "version_cmd": "now-sdk --version | tail -1",
     "allowed_tools": [
@@ -15,6 +16,9 @@
         "now-sdk execute",
         "npx now-sdk exec",
         "npx now-sdk execute"
+    ],
+    "search_commands": [
+        "now-sdk explain"
     ],
     "env": [],
     "setup": "npm install -g @servicenow/sdk, then now-sdk auth --add <instance> as the same user as SNB_USER, and make it the default with now-sdk auth --use <alias>."

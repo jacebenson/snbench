@@ -1,6 +1,7 @@
 {
     "name": "snu",
     "tool": "SN Utils CLI (snu)",
+    "bin": "snu",
     "homepage": "https://www.npmjs.com/package/@snutils/snu",
     "version_cmd": "snu --version",
     "allowed_tools": ["Bash(snu:*)", "Read", "Write", "Edit(./**)"],
