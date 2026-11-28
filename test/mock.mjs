@@ -472,7 +472,13 @@ function seed(store) {
         state: [['1', 'New'], ['2', 'In Progress'], ['3', 'On Hold'], ['6', 'Resolved'], ['7', 'Closed'], ['8', 'Canceled']],
         category: [['inquiry', 'Inquiry / Help'], ['software', 'Software'], ['hardware', 'Hardware'], ['network', 'Network'], ['database', 'Database']],
     }
-    for (const [element, list] of Object.entries(choices)) for (const [value, label] of list) store.insert('sys_choice', { name: 'incident', element, value, label })
+    for (const [element, list] of Object.entries(choices)) for (const [value, label] of list) store.insert('sys_choice', { name: 'incident', element, value, label, language: 'en' })
+    // task's lists, which incident's own state list replaces and change_request's own priority list overrides.
+    const parentChoices = {
+        task: { priority: [['1', '1 - Critical'], ['2', '2 - High'], ['3', '3 - Moderate'], ['4', '4 - Low'], ['5', '5 - Planning']], state: [['-5', 'Pending'], ['1', 'Open'], ['2', 'Work in Progress'], ['3', 'Closed Complete'], ['4', 'Closed Incomplete'], ['7', 'Closed Skipped']] },
+        change_request: { priority: [['1', '1 - Critical'], ['2', '2 - High'], ['3', '3 - Moderate'], ['4', '4 - Low']] },
+    }
+    for (const [name, fields] of Object.entries(parentChoices)) for (const [element, list] of Object.entries(fields)) for (const [value, label] of list) store.insert('sys_choice', { name, element, value, label, language: 'en' })
     const task = store.insert('sys_db_object', { name: 'task', label: 'Task', super_class: '' })
     for (const name of ['incident', 'problem', 'change_request', 'sc_req_item', 'sc_task']) store.insert('sys_db_object', { name, label: name, super_class: task.sys_id })
     const dict = {
