@@ -86,6 +86,10 @@ async function healthy(sn) {
     }
 }
 
+const stopIfRefused = (rec) => {
+    if (rec.agent_refused) throw new Error('Claude Code refused to run the agent (plan limit or sign-in), so the run stopped. Carry it on with --resume.')
+}
+
 const dodgy = (r) => !r.pass && (r.instance_errors > 0 || r.instance_error === true)
 
 async function run(opts) {
@@ -153,11 +157,13 @@ async function run(opts) {
         process.stdout.write(`${task.id}${attempts > 1 ? ` #${n}` : ''}${label} ... `)
         await healthy(sn)
         let rec = await runTask(sn, task, { track, root, attempt: n, agent })
+        stopIfRefused(rec)
         for (let retry = 1; dodgy(rec) && retry <= 2; retry++) {
             result.discarded.push(rec)
             process.stdout.write(`instance errors, retrying (${retry}/2) ... `)
             await healthy(sn)
             rec = await runTask(sn, task, { track, root, attempt: n, agent })
+            stopIfRefused(rec)
         }
         if (dodgy(rec) || rec.setup_failed) rec.discounted = true
         const failed = rec.checks.filter((x) => !x.ok).map((x) => x.what)
@@ -231,6 +237,7 @@ async function find(opts) {
                 dir,
                 text: findPrompt(adapter.tool, item.ask),
             })
+            stopIfRefused(rec)
             const answer = existsSync(join(dir, 'answer.txt')) ? readFileSync(join(dir, 'answer.txt'), 'utf8').trim() : ''
             Object.assign(rec, { task: item.id, attempt: n, where: item.where, kind: item.kind, answer: answer.slice(0, 300), pass: found(answerPath(answer, adapter.tool), item.expect, aliases), checks: [], teardown_errors: [] })
             console.log(`${item.id} #${n}: ${rec.pass ? 'pass' : 'fail'}, ${answer.split('\n')[0] || 'no answer'}`)

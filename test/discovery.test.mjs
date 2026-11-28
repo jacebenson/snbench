@@ -1,7 +1,7 @@
 // How the harness counts an agent finding its way to the tool's commands, and how the report shows it.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { discovery } from '../lib/agents.mjs'
+import { agentRefused, discovery } from '../lib/agents.mjs'
 import { report } from '../lib/report.mjs'
 
 const use = (id, command) => ({ type: 'assistant', message: { content: [{ type: 'tool_use', id, name: 'Bash', input: { command } }] } })
@@ -83,4 +83,10 @@ test('the report says what was read, how much of it was used and the passes with
     const at = (task, pass, pages, useful_pages, extra) => ({ task, pass, seconds: 1, teardown_errors: [], help_calls: pages.length, help_chars: 1, searches: 0, help_before_work: 0, bad_commands: 0, root_help: 0, pages, useful_pages, calls_before_work: 1, learned: { page: useful_pages, search: 0, output: 0, root: 0, guessed: 1 }, ...extra })
     const text = report([{ adapter: 'sn', track: 'agent', model: 'haiku', attempts: [at('a', true, ['table', 'table list'], 1, { root_help: 1 }), at('b', false, [], 0)] }])
     assert.match(text, /\| 1\. sn \/ haiku \| 50% \| 50% \| 50% \| 1\.0 \| 50% \| 1\.0 \| 1\.0 \| 33% \/ 0% \/ 0% \/ 0% \/ 67% \| 1\/1 \| 0\/1 \|/)
+})
+
+test('a plan limit or a lapsed Claude Code sign-in is told from an allowed run that reports its limits', () => {
+    assert.ok(agentRefused('{"type":"rate_limit_event","rate_limit_info":{"status":"rejected"}}'))
+    assert.ok(agentRefused("You've hit your weekly limit"))
+    assert.ok(!agentRefused('{"type":"rate_limit_event","rate_limit_info":{"status":"allowed","overageStatus":"rejected"}}'))
 })
