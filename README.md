@@ -42,9 +42,9 @@ nothing, which proves the checks cannot pass by accident.
 | write | 4 | create, update and delete by filter, setting a reference by name |
 | files | 4 | binary attachment download and upload, reading and writing work notes |
 | script | 6 | running a server-side script, pulling and pushing script fields byte for byte, a new Script Include, a business rule, a fix script that travels in an update set |
-| debug | 12 | code search across script tables, the system log, audit history, what a table audits, the logic that applies to a table, a saved Access Analyzer analysis, which notification an insert sends, what another user can read, why a flow did not start, failed import rows, transform map coalescing |
+| debug | 12 | code search across script tables, the system log, audit history, what a table audits, the logic that applies to a table, a saved Access Analyzer analysis, which notification an insert sends, what another user can read, why a flow did not start, failed import rows, transform map coalescing, user criteria |
 | docs | 2 | finding a documented default and setting it, finding and calling a REST API |
-| process | 2 | ordering a catalog item with a variable, a requested item's variables, user criteria |
+| process | 2 | ordering a catalog item with a variable, a requested item's variables |
 | lifecycle | 9 | update sets: capture, export, moving updates between sets, loading and committing one from XML; loading an import file; running an ATF suite, an Instance Scan check; installing a scoped app from Fluent source and from its update set XML |
 
 [docs/TASKS.md](docs/TASKS.md) lists each task and its trap: the near-miss record, the
