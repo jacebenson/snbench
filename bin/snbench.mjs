@@ -81,8 +81,8 @@ async function healthy(sn) {
             ok++
         }
         if (ok === 5) return
-        if (waited % 10 === 0) console.log(`\n  instance not answering, waiting (${new Date().toISOString().slice(11, 16)} UTC)`)
-        await new Promise((r) => setTimeout(r, 60000))
+        if (waited % 60 === 0) console.log(`\n  instance not answering, waiting (${new Date().toISOString().slice(11, 16)} UTC)`)
+        await new Promise((r) => setTimeout(r, 10000))
     }
 }
 
