@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { startMock } from './mock.mjs'
 import { client } from '../lib/sn.mjs'
-import { runTask, exclusive } from '../lib/run.mjs'
+import { runTask, exclusive, dodgy } from '../lib/run.mjs'
 import { command, foundBeforeScript, parseStream, prompt, scriptRun, scriptsOnlyRead } from '../lib/agents.mjs'
 import { report } from '../lib/report.mjs'
 import { appScope } from '../lib/fixtures.mjs'
@@ -41,9 +41,9 @@ function leftovers(tag) {
     return out
 }
 
-test('35 tasks, each with a unique id and every part', () => {
-    assert.equal(tasks.length, 35)
-    assert.equal(new Set(tasks.map((t) => t.id)).size, 35)
+test('47 tasks, each with a unique id and every part', () => {
+    assert.equal(tasks.length, 47)
+    assert.equal(new Set(tasks.map((t) => t.id)).size, 47)
     for (const t of tasks) for (const k of ['id', 'category', 'capability', 'trap', 'instruction', 'solve', 'verify']) assert.ok(t[k], `${t.id} has ${k}`)
 })
 
@@ -88,7 +88,48 @@ test('seconds per task leaves out attempts the instance slowed and uses the agen
         { task: 'a', pass: true, seconds: 50, agent_seconds: 10, teardown_errors: [] },
         { task: 'a', pass: true, seconds: 500, agent_seconds: 400, instance_errors: 3, teardown_errors: [] },
     ]
-    assert.match(report([{ adapter: 'x', track: 'agent', model: 'haiku', attempts }]), /\| 10\.0 \| 0 \|$/m)
+    assert.match(report([{ adapter: 'x', track: 'agent', model: 'haiku', attempts }]), /\| 10\.0 \| 0 \| 1 \| 100% \|$/m)
+})
+
+test('turns and usage come only from full-credit attempts, on the tasks every run solved', () => {
+    const at = (task, turns, o = {}) => ({ task, pass: true, turns, seconds: turns, teardown_errors: [], ...o })
+    const run = (adapter, attempts) => ({ adapter, track: 'agent', model: 'haiku', attempts })
+    // A quick failure, a script pass and a task only one tool solves do not move the turns.
+    const one = run('x', [at('a', 8), at('a', 2, { pass: false }), at('a', 40, { marked_down: 'ran a script' }), at('b', 30)])
+    const two = run('y', [at('a', 6), at('b', 1, { pass: false })])
+    const out = report([one, two])
+    assert.match(out, /^\| 1\. x .*\| 8\.0 \| 8\.0 \| 0 \| 1 \| 68% \|$/m)
+    assert.match(out, /^\| 2\. y .*\| 6\.0 \| 6\.0 \| 0 \| 1 \| 50% \|$/m)
+    assert.match(report([one]), /\| 19\.0 \| 19\.0 \| 0 \| 2 \| 68% \|$/m)
+})
+
+test('an outlier task is left out of usage and speed for every run, and one slow tool does not make one', () => {
+    const at = (task, n) => ({ task, pass: true, turns: n, seconds: n, teardown_errors: [] })
+    const run = (adapter, big) => ({ adapter, track: 'agent', model: 'haiku', attempts: [at('a', 10), at('b', 10), at('c', 10), at('d', 10), at('big', big)] })
+    const out = report([run('x', 100), run('y', 90), run('z', 80)])
+    assert.match(out, /^Left out of usage and speed as outliers: big \(90 s\)\.$/m)
+    assert.match(out, /^\| 1\. x .*\| 10\.0 \| 10\.0 \| 0 \| 4 \| 100% \|$/m)
+    const slow = report([run('x', 100), run('y', 10), run('z', 10)])
+    assert.doesNotMatch(slow, /outliers/)
+    assert.match(slow, /^\| 1\. x .*\| 28\.0 \| 28\.0 \| 0 \| 5 \| 100% \|$/m)
+})
+
+test('a failure or a script pass is rerun when the instance failed, and no other attempt is', () => {
+    assert.equal(dodgy({ pass: false, instance_errors: 1 }), true)
+    assert.equal(dodgy({ pass: true, marked_down: 'ran a script', instance_errors: 1 }), true)
+    assert.equal(dodgy({ pass: false, instance_error: true }), true)
+    assert.equal(dodgy({ pass: true, instance_errors: 1 }), false)
+    assert.equal(dodgy({ pass: true, marked_down: 'ran a script', instance_errors: 0 }), false)
+    assert.equal(dodgy({ pass: false, instance_errors: 0 }), false)
+})
+
+test('the last column leaves out a script pass only when the attempt saw an instance error', () => {
+    const at = (o) => ({ task: 'a', pass: true, seconds: 1, teardown_errors: [], ...o })
+    const out = (attempts) => report([{ adapter: 'x', track: 'agent', model: 'haiku', attempts }])
+    const script = { marked_down: 'ran a script' }
+    assert.match(out([at(), at({ ...script, instance_errors: 2 })]), /\| 55% \| 55% \|.*\| 100% \|$/m)
+    assert.match(out([at(), at(script)]), /\| 55% \| 55% \|.*\| 55% \|$/m)
+    assert.match(out([at({ instance_errors: 2 }), at({ pass: false })]), /\| 50% \| 50% \|.*\| 50% \|$/m)
 })
 
 test('the score carries the standard error over trials, trial n being attempt n of every task', () => {
@@ -142,6 +183,7 @@ test('a property POST that landed but answered 500 is not inserted again', async
     const made = await client(`http://localhost:${server.address().port}`, 'Basic x').create('sys_properties', { name: 'snbt.a', value: 'x' }).finally(() => server.close())
     assert.equal(made.sys_id, 'p0')
     assert.equal(rows.length, 1)
+    assert.equal(rows[0].ignore_cache, 'true', 'a harness property must not flush every cache on the instance')
 })
 
 test('an exclusive task waits for the same task in another run to finish', async () => {

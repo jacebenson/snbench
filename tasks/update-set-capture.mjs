@@ -7,7 +7,7 @@ export default {
     category: 'lifecycle',
     writes: true,
     recheck: true, // a script that only calls or reads back what the tool's own commands made is not marked down
-    exclusive: true,
+    exclusive: 'selection',
     capability: 'Work in a named update set, then switch back',
     trap: 'The change must be captured in the new set, and the previous current set restored afterwards',
     instruction: (c) => `Create an update set named \`${c.tag} work\` and make it your current update set. While it is current, create a global Script Include named \`${c.Tag}Captured\` (a stub script is fine). Then switch your current update set back to the one that was current before you started.`,
@@ -49,5 +49,5 @@ export default {
             await sn.del('sys_update_set', s.sys_id)
         }
     },
-    sweep: [['sys_script_include', 'name']],
+    sweep: [['sys_script_include', 'name'], ['sys_update_set', 'name']],
 }
