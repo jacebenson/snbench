@@ -39,6 +39,8 @@ export default {
     async teardown(sn, c) {
         await dropSets(sn, c.tag)
         if (!c.scope) return
+        // An agent that writes the Script Include by hand may leave it in global, where no attempt's own belongs.
+        await deleteWhere(sn, 'sys_script_include', 'name=SnbInfo^sys_scope=global')
         const app = await sn.one('sys_app', `scope=${c.scope}`, { fields: 'sys_id' })
         if (!app) return
         // sys_metadata holds every app file on an instance; the two named tables are for the mock, which has no table inheritance

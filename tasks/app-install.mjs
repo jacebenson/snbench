@@ -80,9 +80,12 @@ export const info = ScriptInclude({
     },
     async teardown(sn, c) {
         if (!c.scope) return
+        // An agent that writes the Script Include by hand may leave it in global, where no attempt's own belongs.
+        await deleteWhere(sn, 'sys_script_include', 'name=SnbInfo^sys_scope=global')
         const app = await sn.one('sys_app', `scope=${c.scope}`, { fields: 'sys_id' })
         if (!app) return
         await deleteWhere(sn, 'sys_metadata', `sys_scope=${app.sys_id}`)
         await sn.del('sys_app', app.sys_id)
     },
+    sweep: [['sys_update_set', 'name']],
 }

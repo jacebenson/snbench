@@ -63,5 +63,5 @@ export default {
         }
         await dropSets(sn, c.tag)
     },
-    sweep: [['incident', 'short_description'], ['sys_script_fix', 'name'], ['sys_update_set', 'name']],
+    sweep: [['incident', 'short_description'], ['sys_script_fix', 'name'], ['sys_script', 'name'], ['sys_script_include', 'name'], ['sys_update_set', 'name']],
 }

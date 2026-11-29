@@ -7,7 +7,7 @@ import { execSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { connect } from '../lib/sn.mjs'
 import { runTask, rand, dodgy } from '../lib/run.mjs'
-import { DEFAULT_AGENT, agentEnv, runAgent } from '../lib/agents.mjs'
+import { DEFAULT_AGENT, agentEnv, runAgent, stopAgents, stopping, throwIfStopping } from '../lib/agents.mjs'
 import { findPrompt, answerPath, found } from '../lib/find.mjs'
 import { report } from '../lib/report.mjs'
 import tasks from '../tasks/index.mjs'
@@ -27,7 +27,7 @@ const USAGE = `snbench ${VERSION}: a benchmark for ServiceNow CLIs and MCP serve
   snbench find --adapter <name> [--model haiku] [--tasks a,b] [--attempts 1] [--jobs 1]
               [--timeout 300] [--budget 2] [--out results] [--label "..."]
   snbench report <result.json>...
-  snbench clean
+  snbench clean [--tag snbabc123]
 
 The instance and credentials come from SNB_INSTANCE and SNB_USER/SNB_PASSWORD (or
 SNB_CLIENT_ID/SNB_CLIENT_SECRET, or SNB_TOKEN), read from the environment or ./.env.`
@@ -74,6 +74,7 @@ function pick(opts) {
 // Waits until the instance answers five reads in a row, so a run sits out an outage instead of discounting through it.
 async function healthy(sn) {
     for (let waited = 0; ; waited++) {
+        throwIfStopping()
         let ok = 0
         while (ok < 5) {
             const r = await fetch(`${sn.instance}/api/now/table/sys_properties?sysparm_limit=1&sysparm_fields=name`, { headers: { Authorization: sn.auth, Accept: 'application/json' }, signal: AbortSignal.timeout(20000) }).catch(() => null)
@@ -87,6 +88,7 @@ async function healthy(sn) {
 }
 
 const stopIfRefused = (rec) => {
+    throwIfStopping()
     if (rec.agent_refused) throw new Error('Claude Code refused to run the agent (plan limit or sign-in), so the run stopped. Carry it on with --resume.')
 }
 
@@ -248,14 +250,16 @@ async function find(opts) {
     console.log(`\n${result.attempts.filter((x) => x.pass).length}/${result.attempts.length} found. Results: ${file}`)
 }
 
-// Removes records an interrupted run left behind: anything whose tag-marked field starts with snb and six characters.
-async function clean() {
+// Removes records an interrupted run left behind: anything whose tag-marked field starts with snb and six characters,
+// which takes every other run's records too, or with --tag only one attempt's.
+async function clean(tag = 'snb') {
+    if (!/^snb([a-z0-9]{6})?$/.test(tag)) throw new Error('--tag is snb and six characters, as an attempt records it')
     const sn = await connect()
     const pairs = new Map()
     for (const t of tasks) for (const [table, field] of t.sweep || []) pairs.set(`${table}.${field}`, [table, field])
     let n = 0
     for (const [table, field] of pairs.values()) {
-        for (const r of await sn.query(table, `${field}STARTSWITHsnb`, { fields: `sys_id,${field}` })) {
+        for (const r of await sn.query(table, `${field}STARTSWITH${tag}`, { fields: `sys_id,${field}` })) {
             if (!/^snb[a-z0-9]{6}/i.test(r[field])) continue
             await sn.del(table, r.sys_id)
             n++
@@ -287,11 +291,20 @@ const { positionals, values } = parseArgs({
         out: { type: 'string' },
         resume: { type: 'string' },
         label: { type: 'string' },
+        tag: { type: 'string' },
         jobs: { type: 'string' },
         markdown: { type: 'boolean' },
         help: { type: 'boolean', short: 'h' },
     },
 })
+
+// The first signal stops the agent and lets the attempt clean up after itself; a second one exits at once.
+for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
+    process.on(s, () => {
+        if (stopping.by) process.exit(1)
+        stopAgents(s)
+    })
+}
 
 try {
     const [cmd, ...rest] = positionals
@@ -299,7 +312,7 @@ try {
     else if (cmd === 'list') list(values.markdown)
     else if (cmd === 'find') await find(values)
     else if (cmd === 'report') console.log(report(rest.map((f) => JSON.parse(readFileSync(f, 'utf8')))))
-    else if (cmd === 'clean') await clean()
+    else if (cmd === 'clean') await clean(values.tag)
     else console.log(USAGE)
 } catch (e) {
     console.error(e.message)

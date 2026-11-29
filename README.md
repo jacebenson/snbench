@@ -72,8 +72,9 @@ tasks that change the instance, and `--budget` caps what Claude Code may spend o
 (default US$2). On the bundled mock instance, Claude Haiku spent about US$0.004 a task
 on two simple tasks; a real instance and the harder tasks cost more.
 
-`node bin/snbench.mjs clean` removes anything an interrupted run left behind, and
-`run --resume results/<run>.json` with the same options carries that run on in its own file
+`node bin/snbench.mjs clean` removes anything interrupted runs left behind, including the records of a run still going;
+`clean --tag snbabc123` removes only one attempt's, by the tag in its result or prompt. Stopping a run with Ctrl-C or a
+kill cleans up the attempt in hand, and `run --resume results/<run>.json` with the same options carries that run on in its own file
 and folder, skipping the attempts it already has.
 
 ### Trying it without an instance

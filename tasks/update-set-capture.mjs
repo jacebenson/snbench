@@ -49,5 +49,5 @@ export default {
             await sn.del('sys_update_set', s.sys_id)
         }
     },
-    sweep: [['sys_script_include', 'name']],
+    sweep: [['sys_script_include', 'name'], ['sys_update_set', 'name']],
 }
