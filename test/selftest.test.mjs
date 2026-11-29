@@ -103,6 +103,17 @@ test('turns and usage come only from full-credit attempts, on the tasks every ru
     assert.match(report([one]), /\| 19\.0 \| 19\.0 \| 0 \| 2 \| 68% \|$/m)
 })
 
+test('an outlier task is left out of usage and speed for every run, and one slow tool does not make one', () => {
+    const at = (task, n) => ({ task, pass: true, turns: n, seconds: n, teardown_errors: [] })
+    const run = (adapter, big) => ({ adapter, track: 'agent', model: 'haiku', attempts: [at('a', 10), at('b', 10), at('c', 10), at('d', 10), at('big', big)] })
+    const out = report([run('x', 100), run('y', 90), run('z', 80)])
+    assert.match(out, /^Left out of usage and speed as outliers: big \(90 s\)\.$/m)
+    assert.match(out, /^\| 1\. x .*\| 10\.0 \| 10\.0 \| 0 \| 4 \| 100% \|$/m)
+    const slow = report([run('x', 100), run('y', 10), run('z', 10)])
+    assert.doesNotMatch(slow, /outliers/)
+    assert.match(slow, /^\| 1\. x .*\| 28\.0 \| 28\.0 \| 0 \| 5 \| 100% \|$/m)
+})
+
 test('a failure or a script pass is rerun when the instance failed, and no other attempt is', () => {
     assert.equal(dodgy({ pass: false, instance_errors: 1 }), true)
     assert.equal(dodgy({ pass: true, marked_down: 'ran a script', instance_errors: 1 }), true)

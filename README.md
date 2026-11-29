@@ -176,7 +176,9 @@ weighs the same as a task run once, and tokens, cost, turns and seconds are aver
 same way. Those four come only from attempts that earned full credit with no instance error,
 on the tasks every run in the report solved that way at least once (the Tasks timed column).
 So a tool with no command for a job gains nothing by giving up in few turns, and one that
-can do a hard task the others cannot loses nothing by it.
+can do a hard task the others cannot loses nothing by it. Of those tasks, an outlier is left
+out for every run and named under the table: one whose length (the median of the runs' mean
+seconds) is above the third quartile by more than 1.5 times the interquartile range.
 With more than one attempt a task, the score carries a margin, as Terminal-Bench's accuracy
 does: the standard error over trials, where trial n is attempt n of every task.
 
