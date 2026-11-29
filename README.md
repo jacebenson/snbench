@@ -211,7 +211,9 @@ the tool's output shows the instance answering 500 or a request to it timing out
 seeding got a 500, is set aside under `discarded` and run again on fresh records, up to
 three tries in all. One still failing that way is
 marked `discounted` and tried once more at the end of the run. If it is still broken then,
-the score leaves it out and the raw score counts it as a failure. A pass always counts. The
+the score leaves it out and the raw score counts it as a failure. A pass always counts, marked
+down or not, and the last column gives the score without the marked-down passes whose output
+shows an instance error, since the error may be what sent the agent to a script. The
 report shows both figures, and how many attempts were rerun. Tokens, cost, turns and
 seconds come only from full-credit attempts whose output shows neither, and seconds are the agent's
 own, without the harness's seeding and cleanup. A tool that retries a 500 or a timeout
