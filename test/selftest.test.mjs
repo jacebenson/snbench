@@ -88,7 +88,19 @@ test('seconds per task leaves out attempts the instance slowed and uses the agen
         { task: 'a', pass: true, seconds: 50, agent_seconds: 10, teardown_errors: [] },
         { task: 'a', pass: true, seconds: 500, agent_seconds: 400, instance_errors: 3, teardown_errors: [] },
     ]
-    assert.match(report([{ adapter: 'x', track: 'agent', model: 'haiku', attempts }]), /\| 10\.0 \| 0 \|$/m)
+    assert.match(report([{ adapter: 'x', track: 'agent', model: 'haiku', attempts }]), /\| 10\.0 \| 0 \| 1 \|$/m)
+})
+
+test('turns and usage come only from full-credit attempts, on the tasks every run solved', () => {
+    const at = (task, turns, o = {}) => ({ task, pass: true, turns, seconds: turns, teardown_errors: [], ...o })
+    const run = (adapter, attempts) => ({ adapter, track: 'agent', model: 'haiku', attempts })
+    // A quick failure, a script pass and a task only one tool solves do not move the turns.
+    const one = run('x', [at('a', 8), at('a', 2, { pass: false }), at('a', 40, { marked_down: 'ran a script' }), at('b', 30)])
+    const two = run('y', [at('a', 6), at('b', 1, { pass: false })])
+    const out = report([one, two])
+    assert.match(out, /^\| 1\. x .*\| 8\.0 \| 8\.0 \| 0 \| 1 \|$/m)
+    assert.match(out, /^\| 2\. y .*\| 6\.0 \| 6\.0 \| 0 \| 1 \|$/m)
+    assert.match(report([one]), /\| 19\.0 \| 19\.0 \| 0 \| 2 \|$/m)
 })
 
 test('the score carries the standard error over trials, trial n being attempt n of every task', () => {

@@ -173,7 +173,10 @@ mean credit: a pass earns 1, a pass that ran a background script 0.10 (see Scrip
 marked down) and a failure 0. The partial credit is why it is called a score, and the
 Passed column gives the plain pass count beside it. A task run three times
 weighs the same as a task run once, and tokens, cost, turns and seconds are averaged the
-same way.
+same way. Those four come only from attempts that earned full credit with no instance error,
+on the tasks every run in the report solved that way at least once (the Tasks timed column).
+So a tool with no command for a job gains nothing by giving up in few turns, and one that
+can do a hard task the others cannot loses nothing by it.
 With more than one attempt a task, the score carries a margin, as Terminal-Bench's accuracy
 does: the standard error over trials, where trial n is attempt n of every task.
 
@@ -210,7 +213,7 @@ three tries in all. One still failing that way is
 marked `discounted` and tried once more at the end of the run. If it is still broken then,
 the score leaves it out and the raw score counts it as a failure. A pass always counts. The
 report shows both figures, and how many attempts were rerun. Tokens, cost, turns and
-seconds come only from attempts whose output shows neither, and seconds are the agent's
+seconds come only from full-credit attempts whose output shows neither, and seconds are the agent's
 own, without the harness's seeding and cleanup. A tool that retries a 500 or a timeout
 without saying so still looks slower than it is.
 
