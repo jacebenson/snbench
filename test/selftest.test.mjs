@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { startMock } from './mock.mjs'
 import { client } from '../lib/sn.mjs'
-import { runTask, exclusive } from '../lib/run.mjs'
+import { runTask, exclusive, dodgy } from '../lib/run.mjs'
 import { command, foundBeforeScript, parseStream, prompt, scriptRun, scriptsOnlyRead } from '../lib/agents.mjs'
 import { report } from '../lib/report.mjs'
 import { appScope } from '../lib/fixtures.mjs'
@@ -101,6 +101,15 @@ test('turns and usage come only from full-credit attempts, on the tasks every ru
     assert.match(out, /^\| 1\. x .*\| 8\.0 \| 8\.0 \| 0 \| 1 \| 68% \|$/m)
     assert.match(out, /^\| 2\. y .*\| 6\.0 \| 6\.0 \| 0 \| 1 \| 50% \|$/m)
     assert.match(report([one]), /\| 19\.0 \| 19\.0 \| 0 \| 2 \| 68% \|$/m)
+})
+
+test('a failure or a script pass is rerun when the instance failed, and no other attempt is', () => {
+    assert.equal(dodgy({ pass: false, instance_errors: 1 }), true)
+    assert.equal(dodgy({ pass: true, marked_down: 'ran a script', instance_errors: 1 }), true)
+    assert.equal(dodgy({ pass: false, instance_error: true }), true)
+    assert.equal(dodgy({ pass: true, instance_errors: 1 }), false)
+    assert.equal(dodgy({ pass: true, marked_down: 'ran a script', instance_errors: 0 }), false)
+    assert.equal(dodgy({ pass: false, instance_errors: 0 }), false)
 })
 
 test('the last column leaves out a script pass only when the attempt saw an instance error', () => {

@@ -206,11 +206,11 @@ every turn, so the token total follows the number of turns. Fresh tokens leave c
 out, which shows more of what the tool's own output costs.
 
 An instance that answers 500, or does not answer in time, should not count against a tool.
-The harness retries its own calls on a 5xx, up to eight times. An attempt that fails after
+The harness retries its own calls on a 5xx, up to eight times. An attempt that fails, or passes by a background script that marks it down, after
 the tool's output shows the instance answering 500 or a request to it timing out, or whose
 seeding got a 500, is set aside under `discarded` and run again on fresh records, up to
-three tries in all. One still failing that way is
-marked `discounted` and tried once more at the end of the run. If it is still broken then,
+three tries in all, and once more at the end of the run. One still failing that way is
+marked `discounted`:
 the score leaves it out and the raw score counts it as a failure. A pass always counts, marked
 down or not, and the last column gives the score without the marked-down passes whose output
 shows an instance error, since the error may be what sent the agent to a script. The

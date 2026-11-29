@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { execSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { connect } from '../lib/sn.mjs'
-import { runTask, rand } from '../lib/run.mjs'
+import { runTask, rand, dodgy } from '../lib/run.mjs'
 import { DEFAULT_AGENT, agentEnv, runAgent } from '../lib/agents.mjs'
 import { findPrompt, answerPath, found } from '../lib/find.mjs'
 import { report } from '../lib/report.mjs'
@@ -90,8 +90,6 @@ const stopIfRefused = (rec) => {
     if (rec.agent_refused) throw new Error('Claude Code refused to run the agent (plan limit or sign-in), so the run stopped. Carry it on with --resume.')
 }
 
-const dodgy = (r) => !r.pass && (r.instance_errors > 0 || r.instance_error === true)
-
 async function run(opts) {
     const track = opts.track || 'agent'
     if (!['agent', 'oracle', 'nop'].includes(track)) throw new Error('--track is agent, oracle or nop')
@@ -152,7 +150,7 @@ async function run(opts) {
     mkdirSync(out, { recursive: true })
     const file = prior ? resolve(opts.resume) : join(out, `${runId}-${adapter.name}-${track}${track === 'agent' ? '-' + model : ''}.json`)
 
-    // A failure after the instance answered 5xx says nothing about the tool, so it is rerun on fresh records.
+    // See dodgy: such an attempt is rerun on fresh records.
     async function attempt(task, n, label) {
         process.stdout.write(`${task.id}${attempts > 1 ? ` #${n}` : ''}${label} ... `)
         await healthy(sn)
@@ -165,7 +163,8 @@ async function run(opts) {
             rec = await runTask(sn, task, { track, root, attempt: n, agent })
             stopIfRefused(rec)
         }
-        if (dodgy(rec) || rec.setup_failed) rec.discounted = true
+        // A pass still marked down after its reruns stays in the score, marked down.
+        if ((dodgy(rec) && !rec.pass) || rec.setup_failed) rec.discounted = true
         const failed = rec.checks.filter((x) => !x.ok).map((x) => x.what)
         console.log(rec.pass ? 'pass' : `${rec.discounted ? 'discounted' : 'fail'}${rec.error ? ` (${rec.error})` : ''}${failed.length ? `: ${failed.join('; ')}` : ''}`)
         if (rec.teardown_errors.length) console.log(`  teardown: ${rec.teardown_errors.join('; ')}`)
@@ -182,7 +181,7 @@ async function run(opts) {
     }
     // One more pass at the end, when an instance that was failing may have recovered.
     for (const [i, old] of result.attempts.entries()) {
-        if (!old.discounted) continue
+        if (!old.discounted && !dodgy(old)) continue
         result.discarded.push(old)
         result.attempts[i] = await attempt(list.find((t) => t.id === old.task), old.attempt, ' (second pass)')
         save()
