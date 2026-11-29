@@ -142,6 +142,7 @@ test('a property POST that landed but answered 500 is not inserted again', async
     const made = await client(`http://localhost:${server.address().port}`, 'Basic x').create('sys_properties', { name: 'snbt.a', value: 'x' }).finally(() => server.close())
     assert.equal(made.sys_id, 'p0')
     assert.equal(rows.length, 1)
+    assert.equal(rows[0].ignore_cache, 'true', 'a harness property must not flush every cache on the instance')
 })
 
 test('an exclusive task waits for the same task in another run to finish', async () => {
