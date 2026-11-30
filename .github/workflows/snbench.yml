@@ -182,17 +182,23 @@ jobs:
           fi
 
       - name: Publish results to jsn.jace.pro
-        if: always() && secrets.SNBENCH_INGEST_TOKEN != ''
+        if: always() && secrets.JSN_SNBENCH_INGEST_TOKEN != ''
         env:
-          SNBENCH_INGEST_TOKEN: ${{ secrets.SNBENCH_INGEST_TOKEN }}
+          JSN_SNBENCH_INGEST_TOKEN: ${{ secrets.JSN_SNBENCH_INGEST_TOKEN }}
         run: |
           for f in results/*.json; do
             [ -f "$f" ] || continue
-            curl -fsS -X POST "https://jsn.jace.pro/api/snbench/runs" \
-              -H "Authorization: Bearer $SNBENCH_INGEST_TOKEN" \
+            RESP=$(curl -sS -w "\n%{http_code}" -X POST "https://jsn.jace.pro/api/snbench/runs" \
+              -H "Authorization: Bearer $JSN_SNBENCH_INGEST_TOKEN" \
               -H "Content-Type: application/json" \
-              --data-binary "@$f"
-            echo ""
+              --data-binary "@$f")
+            CODE=$(printf '%s\n' "$RESP" | tail -n1)
+            BODY=$(printf '%s\n' "$RESP" | sed '$d')
+            case "$CODE" in
+              201) echo "$f -> accepted (pending approval in /admin): $BODY" ;;
+              200) echo "$f -> duplicate (already ingested): $BODY" ;;
+              *)   echo "$f -> ingest failed (HTTP $CODE): $BODY" >&2; exit 1 ;;
+            esac
           done
 
       - name: Upload results artifact
