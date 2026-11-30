@@ -77,13 +77,21 @@ async function healthy(sn) {
     for (let waited = 0; ; waited++) {
         throwIfStopping()
         let ok = 0
+        let lastErr = ''
         while (ok < 5) {
-            const r = await fetch(`${sn.instance}/api/now/table/sys_properties?sysparm_limit=1&sysparm_fields=name`, { headers: { Authorization: sn.auth, Accept: 'application/json' }, signal: AbortSignal.timeout(20000) }).catch(() => null)
-            if (!r?.ok) break
+            const r = await fetch(`${sn.instance}/api/now/table/sys_properties?sysparm_limit=1&sysparm_fields=name`, { headers: { Authorization: sn.auth, Accept: 'application/json' }, signal: AbortSignal.timeout(20000) }).catch((e) => { lastErr = e.message; return null })
+            if (!r?.ok) {
+                if (r) {
+                    const body = await r.text().catch(() => '')
+                    lastErr = `HTTP ${r.status}${body ? `: ${body.slice(0, 160)}` : ''}`
+                    if (r.status === 401 || r.status === 403) throw new Error(`Instance rejected credentials (${lastErr})`)
+                }
+                break
+            }
             ok++
         }
         if (ok === 5) return
-        if (waited % 60 === 0) console.log(`\n  instance not answering, waiting (${new Date().toISOString().slice(11, 16)} UTC)`)
+        if (waited % 60 === 0) console.log(`\n  instance not answering (${lastErr || 'unknown error'}), waiting (${new Date().toISOString().slice(11, 16)} UTC)`)
         await new Promise((r) => setTimeout(r, 10000))
     }
 }
