@@ -57,7 +57,8 @@ inherited column, the comment that is not a work note.
 
 [docs/TOOL-ISSUES.md](docs/TOOL-ISSUES.md) holds what the 22 and 23 Nov 2026 run found in each
 tool, with the evidence, written as drafts for each tool's issue tracker, and what it found in
-snbench itself. [docs/RESULTS.md](docs/RESULTS.md) has that run's scores for every tool and model.
+snbench itself. [docs/RESULTS.md](docs/RESULTS.md) has that run's scores for every tool and model,
+and [docs/RESULTS-HAIKU-4-5.md](docs/RESULTS-HAIKU-4-5.md) the 29 and 30 Nov 2026 run of all 47 tasks on Haiku 4.5.
 
 ## Quick start
 
