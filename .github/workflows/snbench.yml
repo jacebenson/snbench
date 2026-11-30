@@ -181,6 +181,20 @@ jobs:
             } >> "$GITHUB_STEP_SUMMARY"
           fi
 
+      - name: Publish results to jsn.jace.pro
+        if: always() && secrets.SNBENCH_INGEST_TOKEN != ''
+        env:
+          SNBENCH_INGEST_TOKEN: ${{ secrets.SNBENCH_INGEST_TOKEN }}
+        run: |
+          for f in results/*.json; do
+            [ -f "$f" ] || continue
+            curl -fsS -X POST "https://jsn.jace.pro/api/snbench/runs" \
+              -H "Authorization: Bearer $SNBENCH_INGEST_TOKEN" \
+              -H "Content-Type: application/json" \
+              --data-binary "@$f"
+            echo ""
+          done
+
       - name: Upload results artifact
         if: always()
         uses: actions/upload-artifact@v4
