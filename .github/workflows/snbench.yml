@@ -76,7 +76,7 @@ jobs:
       - name: Install OpenCode CLI
         run: |
           if ! command -v opencode >/dev/null 2>&1; then
-            npm install -g opencode-ai@latest
+            npm install -g @opencode/cli@latest
           fi
           opencode --version
 
