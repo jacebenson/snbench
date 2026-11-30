@@ -16,6 +16,10 @@ on:
         default: jsn
         options:
           - jsn
+          - curl
+          - sn
+          - now-sdk
+          - snu
       model:
         description: OpenCode provider/model (e.g. opencode/deepseek-v4.1-flash-free, opencode/mimo-v2.6-flash-free, deepseek/deepseek-flash)
         type: string
@@ -50,6 +54,25 @@ jobs:
         if: inputs.adapter == 'jsn'
         run: npm install -g @jacebenson/jsn
 
+      - name: Install sn CLI (Rust)
+        if: inputs.adapter == 'sn'
+        run: |
+          if ! command -v sn >/dev/null 2>&1; then
+            URL=$(curl -fsSL https://api.github.com/repos/tehubersheezy/servicenow-cli/releases/latest | node -e "const r = JSON.parse(require('fs').readFileSync(0,'utf8')); const a = (r.assets||[]).find(x => /linux.*x86_64|x86_64.*linux/i.test(x.name)); if (!a) process.exit(1); console.log(a.browser_download_url)")
+            curl -fsSL "$URL" -o /tmp/sn.tar.gz
+            mkdir -p "$HOME/.local/bin"
+            tar -xzf /tmp/sn.tar.gz -C "$HOME/.local/bin"
+            echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          fi
+
+      - name: Install now-sdk CLI
+        if: inputs.adapter == 'now-sdk'
+        run: npm install -g @servicenow/sdk
+
+      - name: Install snu CLI
+        if: inputs.adapter == 'snu'
+        run: npm install -g @snutils/snu
+
       - name: Install OpenCode CLI
         run: |
           if ! command -v opencode >/dev/null 2>&1; then
@@ -66,6 +89,18 @@ jobs:
           SN_PASSWORD: ${{ secrets.SNB_PASSWORD }}
         run: |
           jsn auth login "$SNB_INSTANCE" --basic --make-default --skip-confirmations
+
+      - name: Authenticate sn profile
+        if: inputs.adapter == 'sn'
+        env:
+          SNB_INSTANCE: ${{ secrets.SNB_INSTANCE }}
+          SNB_USER: ${{ secrets.SNB_USER }}
+          SNB_PASSWORD: ${{ secrets.SNB_PASSWORD }}
+        run: |
+          HOST="${SNB_INSTANCE#https://}"
+          HOST="${HOST%/}"
+          printf '%s\n' "$SNB_PASSWORD" | sn profile add snbench --instance "$HOST" --username "$SNB_USER" --auth basic --password-stdin
+          sn profile use snbench
 
       - name: Run snbench
         env:
