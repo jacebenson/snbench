@@ -1,0 +1,100 @@
+name: Run snbench (OpenCode)
+
+on:
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: GitHub Actions runner
+        type: choice
+        default: ubuntu-latest
+        options:
+          - ubuntu-latest
+          - self-hosted
+      adapter:
+        description: snbench adapter
+        type: choice
+        default: jsn
+        options:
+          - jsn
+      model:
+        description: OpenCode provider/model (e.g. opencode/deepseek-v4.1-flash-free, opencode/mimo-v2.6-flash-free, deepseek/deepseek-flash)
+        type: string
+        default: opencode/deepseek-v4.1-flash-free
+      tasks:
+        description: Comma-separated task IDs, or "all" for the full suite
+        type: string
+        default: get-by-number
+      budget:
+        description: Best-effort USD budget per task
+        type: string
+        default: '0.25'
+      timeout:
+        description: Timeout in seconds per task
+        type: string
+        default: '180'
+
+jobs:
+  bench:
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 120
+    steps:
+      - name: Checkout snbench
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Install jsn CLI
+        if: inputs.adapter == 'jsn'
+        run: npm install -g @jacebenson/jsn
+
+      - name: Install OpenCode CLI
+        run: |
+          if ! command -v opencode >/dev/null 2>&1; then
+            curl -fsSL https://opencode.ai/install | bash
+            echo "$HOME/.opencode/bin" >> "$GITHUB_PATH"
+          fi
+
+      - name: Authenticate jsn profile
+        if: inputs.adapter == 'jsn'
+        env:
+          JSN_ALLOW_PLAINTEXT_CREDENTIAL_STORAGE: '1'
+          SNB_INSTANCE: ${{ secrets.SNB_INSTANCE }}
+          SN_USERNAME: ${{ secrets.SNB_USER }}
+          SN_PASSWORD: ${{ secrets.SNB_PASSWORD }}
+        run: |
+          jsn auth login "$SNB_INSTANCE" --basic --make-default --skip-confirmations
+
+      - name: Run snbench
+        env:
+          JSN_ALLOW_PLAINTEXT_CREDENTIAL_STORAGE: '1'
+          SNB_INSTANCE: ${{ secrets.SNB_INSTANCE }}
+          SNB_USER: ${{ secrets.SNB_USER }}
+          SNB_PASSWORD: ${{ secrets.SNB_PASSWORD }}
+          OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+        run: |
+          ARGS=(
+            run
+            --agent opencode
+            --adapter "${{ inputs.adapter }}"
+            --model "${{ inputs.model }}"
+            --attempts 1
+            --timeout "${{ inputs.timeout }}"
+            --budget "${{ inputs.budget }}"
+            --out results
+          )
+          if [ "${{ inputs.tasks }}" != "all" ]; then
+            ARGS+=(--tasks "${{ inputs.tasks }}")
+          fi
+          node bin/snbench.mjs "${ARGS[@]}"
+
+      - name: Upload results artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: snbench-results-${{ inputs.adapter }}-${{ github.run_id }}
+          path: results/*.json
+          if-no-files-found: warn
