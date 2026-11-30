@@ -100,6 +100,16 @@ jobs:
           printf '%s\n' "$SNB_PASSWORD" | sn profile add snbench --instance "$HOST" --username "$SNB_USER" --auth basic --password-stdin
           sn profile use snbench
 
+      - name: Authenticate now-sdk profile
+        if: inputs.adapter == 'now-sdk'
+        env:
+          SNB_INSTANCE: ${{ secrets.SNB_INSTANCE }}
+          SNB_USER: ${{ secrets.SNB_USER }}
+          SNB_PASSWORD: ${{ secrets.SNB_PASSWORD }}
+        run: |
+          printf '%s\n%s\n' "$SNB_USER" "$SNB_PASSWORD" | now-sdk auth --add "$SNB_INSTANCE" --type basic --alias snbench
+          now-sdk auth --use snbench
+
       - name: Run snbench
         env:
           JSN_ALLOW_PLAINTEXT_CREDENTIAL_STORAGE: '1'
