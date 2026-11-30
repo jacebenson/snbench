@@ -1,6 +1,10 @@
 name: Run snbench (OpenCode)
 run-name: "snbench · ${{ inputs.adapter }} · ${{ inputs.custom_model || inputs.model }} (${{ inputs.tasks }})"
 
+concurrency:
+  group: snbench-pdi
+  cancel-in-progress: false
+
 on:
   workflow_dispatch:
     inputs:
