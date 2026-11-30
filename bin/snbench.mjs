@@ -160,15 +160,20 @@ async function run(opts) {
     mkdirSync(out, { recursive: true })
     const file = prior ? resolve(opts.resume) : join(out, `${runId}-${adapter.name}-${track}${track === 'agent' ? '-' + encodeURIComponent(model) : ''}.json`)
 
+    const totalAttempts = list.length * attempts
+    let completed = 0
     // See dodgy: such an attempt is rerun on fresh records.
     async function attempt(task, n, label) {
-        process.stdout.write(`${task.id}${attempts > 1 ? ` #${n}` : ''}${label} ... `)
+        const tag = `${task.id}${attempts > 1 ? ` #${n}` : ''}${label}`
+        if (process.stdout.isTTY) process.stdout.write(`${tag} ... `)
+        else console.log(`[${completed + 1}/${totalAttempts}] ${tag} ...`)
         await healthy(sn)
         let rec = await runTask(sn, task, { track, root, attempt: n, agent })
         stopIfRefused(rec)
         for (let retry = 1; dodgy(rec) && retry <= 2; retry++) {
             result.discarded.push(rec)
-            process.stdout.write(`instance errors, retrying (${retry}/2) ... `)
+            if (process.stdout.isTTY) process.stdout.write(`instance errors, retrying (${retry}/2) ... `)
+            else console.log(`  ${tag}: instance errors, retrying (${retry}/2) ...`)
             await healthy(sn)
             rec = await runTask(sn, task, { track, root, attempt: n, agent })
             stopIfRefused(rec)
@@ -176,8 +181,11 @@ async function run(opts) {
         // A pass still marked down after its reruns stays in the score, marked down.
         if ((dodgy(rec) && !rec.pass) || rec.setup_failed) rec.discounted = true
         const failed = rec.checks.filter((x) => !x.ok).map((x) => x.what)
-        console.log(rec.pass ? 'pass' : `${rec.discounted ? 'discounted' : 'fail'}${rec.error ? ` (${rec.error})` : ''}${failed.length ? `: ${failed.join('; ')}` : ''}`)
+        const outcome = rec.pass ? 'pass' : `${rec.discounted ? 'discounted' : 'fail'}${rec.error ? ` (${rec.error})` : ''}${failed.length ? `: ${failed.join('; ')}` : ''}`
+        if (process.stdout.isTTY) console.log(outcome)
+        else console.log(`  ${tag}: ${outcome} (${rec.seconds}s${rec.cost_usd != null ? `, $${rec.cost_usd.toFixed(4)}` : ''})`)
         if (rec.teardown_errors.length) console.log(`  teardown: ${rec.teardown_errors.join('; ')}`)
+        completed++
         return rec
     }
     const save = () => writeFileSync(file, JSON.stringify(result, null, 2))
