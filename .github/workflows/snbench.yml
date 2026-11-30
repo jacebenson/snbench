@@ -58,10 +58,8 @@ jobs:
         if: inputs.adapter == 'sn'
         run: |
           if ! command -v sn >/dev/null 2>&1; then
-            URL=$(curl -fsSL https://api.github.com/repos/tehubersheezy/servicenow-cli/releases/latest | node -e "const r = JSON.parse(require('fs').readFileSync(0,'utf8')); const a = (r.assets||[]).find(x => /linux.*x86_64|x86_64.*linux/i.test(x.name)); if (!a) process.exit(1); console.log(a.browser_download_url)")
-            curl -fsSL "$URL" -o /tmp/sn.tar.gz
-            mkdir -p "$HOME/.local/bin"
-            tar -xzf /tmp/sn.tar.gz -C "$HOME/.local/bin"
+            curl -fsSL https://github.com/tehubersheezy/servicenow-cli/releases/latest/download/sn-installer.sh | sh
+            echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
             echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           fi
 
