@@ -76,9 +76,9 @@ jobs:
       - name: Install OpenCode CLI
         run: |
           if ! command -v opencode >/dev/null 2>&1; then
-            curl -fsSL https://opencode.ai/install | bash
-            echo "$HOME/.opencode/bin" >> "$GITHUB_PATH"
+            npm install -g opencode-ai@latest
           fi
+          opencode --version
 
       - name: Authenticate jsn profile
         if: inputs.adapter == 'jsn'
