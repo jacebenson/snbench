@@ -1,4 +1,5 @@
 name: Run snbench (OpenCode)
+run-name: "snbench · ${{ inputs.adapter }} · ${{ inputs.custom_model || inputs.model }} (${{ inputs.tasks }})"
 
 on:
   workflow_dispatch:
