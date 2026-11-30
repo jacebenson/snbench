@@ -182,10 +182,14 @@ jobs:
           fi
 
       - name: Publish results to jsn.jace.pro
-        if: always() && secrets.JSN_SNBENCH_INGEST_TOKEN != ''
+        if: always()
         env:
           JSN_SNBENCH_INGEST_TOKEN: ${{ secrets.JSN_SNBENCH_INGEST_TOKEN }}
         run: |
+          if [ -z "$JSN_SNBENCH_INGEST_TOKEN" ]; then
+            echo "JSN_SNBENCH_INGEST_TOKEN not set; skipping publish."
+            exit 0
+          fi
           for f in results/*.json; do
             [ -f "$f" ] || continue
             RESP=$(curl -sS -w "\n%{http_code}" -X POST "https://jsn.jace.pro/api/snbench/runs" \
