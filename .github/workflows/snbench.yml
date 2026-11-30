@@ -21,9 +21,17 @@ on:
           - now-sdk
           - snu
       model:
-        description: OpenCode provider/model (e.g. opencode/deepseek-v4.1-flash-free, opencode/mimo-v2.6-flash-free, deepseek/deepseek-flash)
+        description: OpenCode provider/model
+        type: choice
+        default: deepseek/deepseek-flash
+        options:
+          - deepseek/deepseek-flash
+          - opencode/deepseek-v4.1-flash-free
+          - opencode/mimo-v2.6-flash-free
+      custom_model:
+        description: Optional custom provider/model override (leave blank to use dropdown)
         type: string
-        default: opencode/deepseek-v4.1-flash-free
+        default: ''
       tasks:
         description: Comma-separated task IDs, or "all" for the full suite
         type: string
@@ -154,11 +162,12 @@ jobs:
           OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
           DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
         run: |
+          MODEL="${{ inputs.custom_model || inputs.model }}"
           ARGS=(
             run
             --agent opencode
             --adapter "${{ inputs.adapter }}"
-            --model "${{ inputs.model }}"
+            --model "$MODEL"
             --attempts 1
             --timeout "${{ inputs.timeout }}"
             --budget "${{ inputs.budget }}"
