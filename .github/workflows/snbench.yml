@@ -16,10 +16,11 @@ on:
           - ubuntu-latest
           - self-hosted
       adapter:
-        description: snbench adapter
+        description: snbench adapter ("all" runs jsn, sn, now-sdk, curl sequentially)
         type: choice
         default: jsn
         options:
+          - all
           - jsn
           - curl
           - sn
@@ -51,9 +52,29 @@ on:
         default: '180'
 
 jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      adapters: ${{ steps.set.outputs.adapters }}
+    steps:
+      - id: set
+        run: |
+          if [ "${{ inputs.adapter }}" = "all" ]; then
+            echo 'adapters=["jsn","sn","now-sdk","curl"]' >> "$GITHUB_OUTPUT"
+          else
+            echo 'adapters=["${{ inputs.adapter }}"]' >> "$GITHUB_OUTPUT"
+          fi
+
   bench:
+    needs: plan
     runs-on: ${{ inputs.runner }}
     timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        adapter: ${{ fromJson(needs.plan.outputs.adapters) }}
+    name: "bench (${{ matrix.adapter }})"
     steps:
       - name: Checkout snbench
         uses: actions/checkout@v4
@@ -64,11 +85,11 @@ jobs:
           node-version: '24'
 
       - name: Install jsn CLI
-        if: inputs.adapter == 'jsn'
+        if: matrix.adapter == 'jsn'
         run: npm install -g @jacebenson/jsn
 
       - name: Install sn CLI (Rust)
-        if: inputs.adapter == 'sn'
+        if: matrix.adapter == 'sn'
         run: |
           if ! command -v sn >/dev/null 2>&1; then
             curl -fsSL https://github.com/tehubersheezy/servicenow-cli/releases/latest/download/sn-installer.sh | sh
@@ -77,11 +98,11 @@ jobs:
           fi
 
       - name: Install now-sdk CLI
-        if: inputs.adapter == 'now-sdk'
+        if: matrix.adapter == 'now-sdk'
         run: npm install -g @servicenow/sdk
 
       - name: Install snu CLI
-        if: inputs.adapter == 'snu'
+        if: matrix.adapter == 'snu'
         run: npm install -g @snutils/snu
 
       - name: Install OpenCode CLI
@@ -92,7 +113,7 @@ jobs:
           opencode --version
 
       - name: Authenticate jsn profile
-        if: inputs.adapter == 'jsn'
+        if: matrix.adapter == 'jsn'
         env:
           JSN_ALLOW_PLAINTEXT_CREDENTIAL_STORAGE: '1'
           SNB_INSTANCE: ${{ secrets.SNB_INSTANCE }}
@@ -102,7 +123,7 @@ jobs:
           jsn auth login "$SNB_INSTANCE" --basic --make-default --skip-confirmations
 
       - name: Authenticate sn profile
-        if: inputs.adapter == 'sn'
+        if: matrix.adapter == 'sn'
         env:
           SNB_INSTANCE: ${{ secrets.SNB_INSTANCE }}
           SNB_USER: ${{ secrets.SNB_USER }}
@@ -114,7 +135,7 @@ jobs:
           sn profile use snbench
 
       - name: Authenticate now-sdk profile
-        if: inputs.adapter == 'now-sdk'
+        if: matrix.adapter == 'now-sdk'
         env:
           SNB_INSTANCE: ${{ secrets.SNB_INSTANCE }}
           SNB_USER: ${{ secrets.SNB_USER }}
@@ -172,7 +193,7 @@ jobs:
           ARGS=(
             run
             --agent opencode
-            --adapter "${{ inputs.adapter }}"
+            --adapter "${{ matrix.adapter }}"
             --model "$MODEL"
             --attempts 1
             --timeout "${{ inputs.timeout }}"
@@ -224,6 +245,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: snbench-results-${{ inputs.adapter }}-${{ github.run_id }}
+          name: snbench-results-${{ matrix.adapter }}-${{ github.run_id }}
           path: results/*.json
           if-no-files-found: warn
