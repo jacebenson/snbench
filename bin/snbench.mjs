@@ -10,6 +10,7 @@ import { runTask, rand, dodgy } from '../lib/run.mjs'
 import { DEFAULT_AGENT, agentEnv, runAgent, stopAgents, stopping, throwIfStopping } from '../lib/agents.mjs'
 import { findPrompt, answerPath, found } from '../lib/find.mjs'
 import { validateOpenCode, openCodeCommand } from '../lib/opencode.mjs'
+import { fetchCostBasis, applyCostProvenance } from '../lib/pricing.mjs'
 import { report } from '../lib/report.mjs'
 import tasks from '../tasks/index.mjs'
 
@@ -143,6 +144,7 @@ async function run(opts) {
         timeout: Number(opts.timeout || 900),
     }
 
+    const costBasis = prior?.cost_basis || (track === 'agent' ? await fetchCostBasis(model) : null)
     const result = {
         benchmark: `snbench ${VERSION}`,
         canary: CANARY,
@@ -188,6 +190,8 @@ async function run(opts) {
         }
         // A pass still marked down after its reruns stays in the score, marked down.
         if ((dodgy(rec) && !rec.pass) || rec.setup_failed) rec.discounted = true
+        applyCostProvenance(rec, costBasis)
+        if (costBasis && rec.list_cost_usd !== undefined && !result.cost_basis) result.cost_basis = costBasis
         const failed = rec.checks.filter((x) => !x.ok).map((x) => x.what)
         const outcome = rec.pass ? 'pass' : `${rec.discounted ? 'discounted' : 'fail'}${rec.error ? ` (${rec.error})` : ''}${failed.length ? `: ${failed.join('; ')}` : ''}`
         if (process.stdout.isTTY) console.log(outcome)
