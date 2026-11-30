@@ -107,7 +107,42 @@ jobs:
           SNB_USER: ${{ secrets.SNB_USER }}
           SNB_PASSWORD: ${{ secrets.SNB_PASSWORD }}
         run: |
-          printf '%s\n%s\n' "$SNB_USER" "$SNB_PASSWORD" | now-sdk auth --add "$SNB_INSTANCE" --type basic --alias snbench
+          python3 - <<'PY'
+          import os, pty, select, subprocess, time
+          master, slave = pty.openpty()
+          p = subprocess.Popen(
+              ['now-sdk', 'auth', '--add', os.environ['SNB_INSTANCE'], '--type', 'basic', '--alias', 'snbench'],
+              stdin=slave, stdout=slave, stderr=slave, close_fds=True
+          )
+          os.close(slave)
+          buf = ''
+          sent_user = sent_pass = False
+          deadline = time.time() + 60
+          while time.time() < deadline:
+              r, _, _ = select.select([master], [], [], 0.2)
+              if r:
+                  try:
+                      chunk = os.read(master, 4096).decode('utf-8', 'ignore')
+                  except OSError:
+                      break
+                  if not chunk:
+                      break
+                  buf += chunk
+                  if not sent_user and 'username' in buf.lower():
+                      os.write(master, (os.environ['SNB_USER'] + '\r').encode())
+                      sent_user = True
+                      buf = ''
+                  elif sent_user and not sent_pass and 'password' in buf.lower():
+                      os.write(master, (os.environ['SNB_PASSWORD'] + '\r').encode())
+                      sent_pass = True
+                      buf = ''
+              elif p.poll() is not None:
+                  break
+          os.close(master)
+          rc = p.wait(timeout=30)
+          if rc != 0:
+              raise SystemExit(rc)
+          PY
           now-sdk auth --use snbench
 
       - name: Run snbench
