@@ -40,9 +40,9 @@ function leftovers(tag) {
     return out
 }
 
-test('47 tasks, each with a unique id and every part', () => {
-    assert.equal(tasks.length, 47)
-    assert.equal(new Set(tasks.map((t) => t.id)).size, 47)
+test('48 tasks, each with a unique id and every part', () => {
+    assert.equal(tasks.length, 48)
+    assert.equal(new Set(tasks.map((t) => t.id)).size, 48)
     for (const t of tasks) for (const k of ['id', 'category', 'capability', 'trap', 'instruction', 'solve', 'verify']) assert.ok(t[k], `${t.id} has ${k}`)
 })
 
