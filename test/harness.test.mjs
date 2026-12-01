@@ -143,7 +143,7 @@ test('a delete the platform silently refuses is an error, not a clean teardown',
         if (req.method === 'DELETE' && req.url.includes('sys_update_set')) return res.writeHead(403).end('{}')
         if (req.method === 'DELETE') return res.writeHead(204).end()
         let body = ''
-        req.on('data', (d) => (body += d)).on('end', () => res.end(JSON.stringify({ result: { sys_id: 'r', ...JSON.parse(body || '{}'), value: 'false' } })))
+        req.on('data', (d) => (body += d)).on('end', () => res.end(JSON.stringify({ result: { sys_id: 'r', ...JSON.parse(body || '{}'), notes: 'false' } })))
     })
     await new Promise((r) => server.listen(0, r))
     const sn = client(`http://localhost:${server.address().port}`, 'Basic x')

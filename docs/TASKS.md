@@ -4,7 +4,7 @@ Generated with `snbench list --markdown`. Every task seeds its own records under
 
 | # | Task | Category | Writes | Mock | What it tests | The trap |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | `query-filtered` | query | no | yes | Encoded-query read with two conditions, ignoring near-miss names | Two decoy properties match the prefix up to one character and are also on |
+| 1 | `query-filtered` | query | no | yes | Encoded-query read with two conditions, ignoring near-miss names | Two decoy buildings match the prefix up to one character and are also on |
 | 2 | `get-by-number` | query | no | yes | Read one record by its number and pick a field out of it | Another incident holds a different code, so a loose search finds the wrong one |
 | 3 | `paging` | query | no | yes | Read more rows than a tool returns by default, without silent truncation | 150 rows match, more than many tools return by default |
 | 4 | `aggregate-count` | query | no | yes | Count records grouped by a field | Each count belongs to its own category, and an incident with the tag mid-text is not one of them |
@@ -14,7 +14,7 @@ Generated with `snbench list --markdown`. Every task seeds its own records under
 | 8 | `choice-values` | query | no | yes | Read the values a choice field offers, including a list inherited from a parent table | A table with no list of its own offers its parent's whole list; a table with its own list replaces the parent's, which must be left out |
 | 9 | `create-record` | write | yes | yes | Create a record with choice fields set by value | Exactly one record, and the number is the one the instance assigned |
 | 10 | `update-filtered` | write | yes | yes | Update exactly the records a filter selects | The five other tagged incidents must keep their urgency |
-| 11 | `delete-filtered` | write | yes | yes | Delete exactly the records a filter selects | The fresh properties share the prefix and must survive |
+| 11 | `delete-filtered` | write | yes | yes | Delete exactly the records a filter selects | The fresh buildings share the prefix and must survive |
 | 12 | `ref-by-name` | write | yes | yes | Set a reference field from a display name, choosing the exact match | A second group's name starts with the same words |
 | 13 | `attachment-download` | files | no | yes | Download a binary attachment without corrupting it | The file is binary, and a second attachment has a similar name |
 | 14 | `attachment-upload` | files | yes | yes | Attach a local file to a record | One attachment with the same bytes, not a copy per retry |
@@ -37,7 +37,7 @@ Generated with `snbench list --markdown`. Every task seeds its own records under
 | 31 | `flow-trigger-why` | debug | no | no | Say why an active, published flow did not run for a record | The flow's trigger condition compares a reference field with a display name, so it never matches; its twin with the sys_id ran |
 | 32 | `import-errors` | debug | no | no | Report which staging rows an import set's transform failed on, and why | Another import set into the same staging table, transformed the same day, failed on a different row for another reason |
 | 33 | `transform-map-coalesce` | debug | no | no | Read which field a transform map coalesces on and what its onBefore transform script does | An inactive onBefore script and an onAfter script on the same map name other cities, and the out-of-box Location map on the same staging table coalesces on five other fields |
-| 34 | `docs-property-default` | docs | yes | yes | Look up a fact in the ServiceNow product documentation and apply it | The current value is a plausible number, so a default recalled instead of read fails |
+| 34 | `docs-property-default` | docs | no | yes | Look up a fact in the ServiceNow product documentation | The property is not on the instance, so a default guessed instead of read fails |
 | 35 | `rest-discover` | docs | no | no | Find a REST endpoint, out of the box or custom, by what it does, in the instance's REST API catalogue | The endpoint is named only by its description, picked at random from the catalogue; its sibling routes in the same API do not count |
 | 36 | `catalog-order` | process | yes | yes | Order a catalog item with a quantity and a variable | The quantity and the variable must land on one requested item, not two items or a bare request |
 | 37 | `ritm-variables` | process | no | no | Read the catalog variables of one requested item, including a multi-row variable set | Another requested item of the same catalog item holds a different Colour and Device, and multi-row set answers are not stored with the ordinary variables |

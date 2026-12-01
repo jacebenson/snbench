@@ -26,7 +26,7 @@ export default {
     trap: 'The reason is in the failed step result, and the suite has to run for real',
     instruction: (c) => `Run the ATF test suite \`${c.tag} suite\`. One of its tests fails. Write the failing test's name and its failure message to answer.txt.`,
     async setup(sn, c) {
-        c.undo.push(await sn.setProp('sn_atf.runner.enabled', 'true'))
+        if ((await sn.prop('sn_atf.runner.enabled'))?.value !== 'true') throw new Error('Set sn_atf.runner.enabled to true on the instance first')
         c.word = c.token(6)
         const [failName, passName] = shuffle([`${c.tag} ledger ${c.token(4)}`, `${c.tag} batch ${c.token(4)}`])
         c.suite = await c.create('sys_atf_test_suite', { name: `${c.tag} suite`, active: 'true' })
