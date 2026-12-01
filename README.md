@@ -202,6 +202,29 @@ a search, the tool's other output, the root help alone, or nowhere, so guessed).
 these per run with the passes of attempts that read help and of those that did not. An MCP server
 has no help pages, so its searches are Claude Code's ToolSearch calls.
 
+It also records the tool's write guards, which are the tool working as meant and not a mistake, so
+they are counted apart from the refused commands and change no score. A guard is the tool declining
+a valid write until it is confirmed (`sn script run` without `--yes`), or told its target (jsn until
+`--expect-scope` and `--expect-update-set` match), or only previewing it (`jsn import load` without
+`--yes`). Each adapter lists its tool's guards, and an attempt's `guards` holds:
+
+- `refused`: refusals by kind. `{}` means the adapter says the tool has no guard; `null` means it
+  lists none either way, which the report shows as "not recognised". A listed guard never met is 0.
+- what came of each refused write: `through` (accepted later with the guard's flag, with
+  `extra_calls` the calls to the tool it took, leaving out calls the instance broke), `errored`
+  (passed the guard, then failed), `around` (a script or raw request that writes ran after the
+  refusal; whether it made the same write is not checked) or `gave_up`
+- `first_time`: commands accepted with a guard's flag and no refusal before
+- `unrecognised`: failed calls that read like a confirmation guard but match none listed. A refusal
+  to write without a stated target reads differently in every tool, so this does not catch those.
+
+A refused write is counted by its command (`updatesets commit`), so two writes by one command that
+are refused together are one refused write. For the older measures a guard refusal is still not a
+refused command: `bad_commands` never counted one, and `calls_before_work` takes it for an accepted
+command. `snbench report --recount <result.json>` counts guards again from the transcripts in
+`./runs`, for a run from before they were recorded or an adapter whose list has grown. It does not
+change the result file.
+
 Run Claude Haiku 4.5 (`--model claude-haiku-4-5-20251001`) as well as the current models when help is
 the question. The newer models find most commands from almost any help page, so the weaker model is
 where two designs separate.
