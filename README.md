@@ -23,7 +23,7 @@ effort and its permissions are not a proven sandbox.
 ## How a task runs
 
 1. **Seed.** The harness makes a fresh tag such as `snbq7k2xp` and creates the task's
-   records under it over REST: incidents, properties, scripts, an ATF suite, whatever the
+   records under it over REST: incidents, buildings, scripts, an ATF suite, whatever the
    task needs. Values, counts and which record is the decoy are random on every attempt,
    so an answer cannot be memorised or carried over.
 2. **Work.** Claude Code runs in print mode in an empty working directory. It gets the
@@ -253,8 +253,10 @@ report gives a Marked down column and, per task, how many passes it marked down.
 A task is one module in `tasks/` exporting `id`, `category`, `writes`, `capability`,
 `trap`, `instruction(c)`, `setup(sn, c)`, `solve(sn, c)`, `verify(c, answer, sn)` and
 `sweep`. Mark every record it seeds with `c.tag`, create them through `c.create` so they
-are cleaned up, and add it to `tasks/index.mjs`. A task that changes state every attempt
-shares, such as a system property or the user's current update set, sets `exclusive: true`
+are cleaned up, and add it to `tasks/index.mjs`. snbench never writes a system property: each write
+flushes every cache on the instance and slows every other run, so `lib/sn.mjs` refuses one.
+Plain rows go in a table with no rules of its own, such as `cmn_building`. A task that changes state every attempt
+shares, such as the user's current update set, sets `exclusive: true`
 and then takes turns with the same task in other runs on the machine, so several tools can
 run at once against one instance. Tasks that switch the user's selected update set or scope,
 or need it to stay put while they run, set `exclusive: 'selection'` and take turns with each
