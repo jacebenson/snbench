@@ -15,6 +15,12 @@
     "search_commands": [
         "jsn discover"
     ],
+    "raw_commands": ["jsn rest"],
+    "guards": [
+        { "kind": "confirm", "refusal": "confirmation required\\. Pass --", "flags": ["--yes", "--force", "--impersonate-writes"] },
+        { "kind": "target", "refusal": "Noninteractive customization writes require intended scope and update set\\.|Intended (scope|update set) does not match fresh selected|Selected scope and update set belong to different applications\\.|Selected capture update set is not in progress\\.|Command transaction scope differs", "flags": ["--expect-scope", "--expect-update-set"] },
+        { "kind": "preview", "refusal": "\"dry_run\":\\s*true", "flags": ["--yes"] }
+    ],
     "env": [
         "JSN_ALLOW_PLAINTEXT_CREDENTIAL_STORAGE"
     ],
