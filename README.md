@@ -6,6 +6,12 @@ each task is graded by checking the instance afterwards. Running the same tasks 
 same model through different tools shows which tool gets work done, how often, and at
 what cost in tokens and time.
 
+An opt-in [ticket suite](docs/TICKETS.md) adds five realistic assignments with
+required gates and weighted partial credit: `--task-set tickets-v1`. The existing
+48-operation suite remains the default, with its original prompts, order and
+pass/fail grading. Ticket reports are separate; existing website charts are not
+yet partial-credit aware.
+
 It follows [Terminal-Bench](https://www.tbench.ai/): every task has an instruction, a
 reference solution and a verifier that awards pass or fail. Several choices come from the
 Rails Foundation's [Agents on Rails](https://github.com/rails/ai-evals) benchmark:
