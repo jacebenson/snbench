@@ -13,7 +13,9 @@ import { validateOpenCode, openCodeCommand, openCodeTranscript } from '../lib/op
 import { fetchCostBasis, applyCostProvenance } from '../lib/pricing.mjs'
 import { report } from '../lib/report.mjs'
 import { progressTable, progressDisplay } from '../lib/progress.mjs'
-import tasks from '../tasks/index.mjs'
+import tasks from '../tasks/v1/index.mjs'
+import { taskSet, canonicalTaskSet } from '../lib/tasksets.mjs'
+import { ticketMean } from '../lib/ticket-report.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const VERSION = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).version
@@ -22,11 +24,11 @@ if (existsSync('.env')) process.loadEnvFile('.env')
 
 const USAGE = `snbench ${VERSION}: a benchmark for ServiceNow CLIs and MCP servers
 
-  snbench list [--markdown]
+  snbench list [--markdown] [--task-set v1|v2]
   snbench run --adapter <name> [--track agent|oracle|nop] [--model haiku] [--tasks a,b]
               [--category c] [--reads-only] [--attempts 1] [--timeout 900] [--budget 2]
               [--agent claude|opencode] [--agent-cmd "<template>"] [--out results] [--resume results/<run>.json]
-              [--label "what this run tries"]
+              [--label "what this run tries"] [--task-set v1|v2]
   snbench find --adapter <name> [--model haiku] [--tasks a,b] [--attempts 1] [--jobs 1]
               [--timeout 300] [--budget 2] [--out results] [--label "..."]
   snbench report [--recount] <result.json>...
@@ -49,7 +51,7 @@ function loadAdapter(name) {
 }
 
 // What a run was graded with: the commit, and a digest of the task and check code.
-function revision() {
+function revision(setName = 'v1') {
     let commit = null
     try {
         commit = execSync('git rev-parse --short HEAD', { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()
@@ -57,15 +59,16 @@ function revision() {
         // Not a git checkout, such as an npm install.
     }
     const h = createHash('sha256')
-    for (const d of ['tasks', 'lib']) for (const f of readdirSync(join(ROOT, d)).sort()) h.update(f).update(readFileSync(join(ROOT, d, f)))
+    for (const d of (canonicalTaskSet(setName) === 'v2' ? ['tasks/v1', 'tasks/v2', 'lib'] : ['tasks/v1', 'lib'])) for (const f of readdirSync(join(ROOT, d)).sort()) h.update(f).update(readFileSync(join(ROOT, d, f)))
     return { commit, tasks_digest: h.digest('hex').slice(0, 16) }
 }
 
 function pick(opts) {
-    let list = tasks
+    const inventory = taskSet(opts['task-set']).tasks
+    let list = inventory
     if (opts.tasks) {
         const want = opts.tasks.split(',')
-        const unknown = want.filter((id) => !tasks.some((t) => t.id === id))
+        const unknown = want.filter((id) => !inventory.some((t) => t.id === id))
         if (unknown.length) throw new Error(`Unknown task: ${unknown.join(', ')}. See snbench list.`)
         list = list.filter((t) => want.includes(t.id))
     }
@@ -104,10 +107,13 @@ const stopIfRefused = (rec) => {
 }
 
 async function run(opts) {
+    opts = { ...opts, 'task-set': canonicalTaskSet(opts['task-set']) }
     const track = opts.track || 'agent'
     if (!['agent', 'oracle', 'nop'].includes(track)) throw new Error('--track is agent, oracle or nop')
     if (track === 'agent' && !opts.adapter) throw new Error('--adapter is required for the agent track')
-    const adapter = opts.adapter ? loadAdapter(opts.adapter) : { name: track }
+    const originalAdapter = opts.adapter ? loadAdapter(opts.adapter) : { name: track }
+    const adapter = opts['task-set'] === 'v2' ? { ...originalAdapter,
+        allowed_tools: (originalAdapter.allowed_tools || []).map(tool => tool === 'Read' ? 'Read(./**)' : tool === 'Write' ? 'Write(./**)' : tool) } : originalAdapter
     const runner = opts.agent || 'claude'
     if (!['claude', 'opencode'].includes(runner)) throw new Error('--agent is claude or opencode')
     if (runner === 'opencode' && opts['agent-cmd']) throw new Error('--agent-cmd is only supported with Claude')
@@ -115,11 +121,18 @@ async function run(opts) {
     if (runner === 'opencode') validateOpenCode(adapter, model)
     const list = pick(opts)
     const attempts = Number(opts.attempts || 1)
+    if (opts['task-set'] === 'v2') {
+        if (!list.length) throw new Error('No ticket tasks selected')
+        if (!Number.isInteger(attempts) || attempts < 1) throw new Error('Ticket attempts must be a positive integer')
+        if (opts.jobs && Number(opts.jobs) !== 1) throw new Error('v2 runs serially; parallel jobs are not supported')
+        if (opts['agent-cmd']) throw new Error('v2 requires a built-in runner with task-local file permissions')
+    }
     // A run cut off part way carries on in its own file and folder, skipping the attempts it has.
     const prior = opts.resume ? JSON.parse(readFileSync(opts.resume, 'utf8')) : null
     if (prior && (prior.adapter !== adapter.name || prior.track !== track || (prior.agent_runner || 'claude') !== runner || prior.model !== (track === 'agent' ? model : null))) {
         throw new Error(`${opts.resume} is a ${prior.adapter} ${prior.track} run on ${prior.model}, not this one`)
     }
+    if (prior && canonicalTaskSet(prior.task_set) !== taskSet(opts['task-set']).id) throw new Error('Cannot resume a different task set')
     const sn = await connect()
     const runId = prior?.run_id || new Date().toISOString().slice(0, 10) + '-' + rand(4)
     const root = resolve('runs', runId)
@@ -149,7 +162,9 @@ async function run(opts) {
     const result = {
         benchmark: `snbench ${VERSION}`,
         canary: CANARY,
-        ...revision(),
+        ...revision(opts['task-set']),
+        task_set: opts['task-set'],
+        ...(opts['task-set'] === 'v2' ? { grading_version: 'required-optional-v1' } : {}),
         run_id: runId,
         date: new Date().toISOString(),
         adapter: adapter.name,
@@ -166,10 +181,10 @@ async function run(opts) {
         attempts: [],
         discarded: [],
     }
-    if (prior) Object.assign(result, prior, { resumed: [...(prior.resumed || []), { date: result.date, ...revision() }] })
+    if (prior) Object.assign(result, prior, { resumed: [...(prior.resumed || []), { date: result.date, ...revision(opts['task-set']) }] })
     const out = resolve(opts.out || 'results')
     mkdirSync(out, { recursive: true })
-    const file = prior ? resolve(opts.resume) : join(out, `${runId}-${adapter.name}-${track}${track === 'agent' ? '-' + encodeURIComponent(model) : ''}.json`)
+    const file = prior ? resolve(opts.resume) : join(out, `${runId}-${opts['task-set'] === 'v2' ? 'v2-' : ''}${adapter.name}-${track}${track === 'agent' ? '-' + encodeURIComponent(model) : ''}.json`)
 
     const progress = progressDisplay(progressTable(list, attempts))
     progress.header()
@@ -196,7 +211,7 @@ async function run(opts) {
         applyCostProvenance(rec, costBasis)
         if (costBasis && rec.list_cost_usd !== undefined && !result.cost_basis) result.cost_basis = costBasis
         const failed = rec.checks.filter((x) => !x.ok).map((x) => x.what)
-        const outcome = rec.pass ? 'PASS' : `${rec.setup_failed ? 'SETUP ERROR' : rec.discounted ? 'DISCOUNTED' : rec.error ? 'ERROR' : 'FAIL'}${rec.error ? ` (${rec.error})` : ''}${failed.length ? `: ${failed.join('; ')}` : ''}`
+        const outcome = rec.score > 0 && rec.score < 1 ? `${rec.marked_down ? 'PENALIZED' : 'PARTIAL'} ${(rec.score*100).toFixed(0)}%` : rec.pass ? 'PASS' : `${rec.setup_failed ? 'SETUP ERROR' : rec.discounted ? 'DISCOUNTED' : rec.error ? 'ERROR' : 'FAIL'}${rec.error ? ` (${rec.error})` : ''}${failed.length ? `: ${failed.join('; ')}` : ''}`
         progress.finish(task, n, outcome, rec, label)
         if (rec.teardown_errors.length) console.log(`  teardown: ${rec.teardown_errors.join('; ')}`)
         return rec
@@ -217,7 +232,8 @@ async function run(opts) {
         result.attempts[i] = await attempt(list.find((t) => t.id === old.task), old.attempt, ' (second pass)')
         save()
     }
-    console.log(`\n${result.attempts.filter((x) => x.pass).length}/${result.attempts.length} passed. Results: ${file}\nWorking directories: ${root}`)
+    if (result.task_set === 'v2') console.log(`\nTicket score: ${(ticketMean(result.attempts)*100).toFixed(1)}% (raw, task-weighted). Full credit: ${result.attempts.filter(x=>x.score===1).length}/${result.attempts.length}. Results: ${file}\nWorking directories: ${root}`)
+    else console.log(`\n${result.attempts.filter((x) => x.pass).length}/${result.attempts.length} passed. Results: ${file}\nWorking directories: ${root}`)
 }
 
 // The find track: no instance, so no credentials, locks or teardown. Each item asks for the command that would do a task,
@@ -281,7 +297,8 @@ async function find(opts) {
 
 // Removes records an interrupted run left behind: anything whose tag-marked field starts with snb and six characters,
 // which takes every other run's records too, or with --tag only one attempt's.
-async function clean(tag = 'snb') {
+async function clean(tag = 'snb', setName) {
+    const tasks = taskSet(setName).tasks
     if (!/^snb([a-z0-9]{6})?$/.test(tag)) throw new Error('--tag is snb and six characters, as an attempt records it')
     const sn = await connect()
     const pairs = new Map()
@@ -313,7 +330,8 @@ function recount(r) {
     return { ...r, attempts }
 }
 
-function list(markdown) {
+function list(markdown, setName) {
+    const tasks = taskSet(setName).tasks
     if (markdown) {
         console.log('| # | Task | Category | Writes | Mock | What it tests | The trap |\n| --- | --- | --- | --- | --- | --- | --- |')
         tasks.forEach((t, i) => console.log(`| ${i + 1} | \`${t.id}\` | ${t.category} | ${t.writes ? 'yes' : 'no'} | ${t.mock === false ? 'no' : 'yes'} | ${t.capability} | ${t.trap} |`))
@@ -328,6 +346,7 @@ const { positionals, values } = parseArgs({
         track: { type: 'string' },
         model: { type: 'string' },
         tasks: { type: 'string' },
+        'task-set': { type: 'string' },
         category: { type: 'string' },
         'reads-only': { type: 'boolean' },
         attempts: { type: 'string' },
@@ -356,13 +375,13 @@ for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
 try {
     const [cmd, ...rest] = positionals
     if (cmd === 'run') await run(values)
-    else if (cmd === 'list') list(values.markdown)
+    else if (cmd === 'list') list(values.markdown, values['task-set'])
     else if (cmd === 'find') await find(values)
     else if (cmd === 'report') {
         const results = rest.map((f) => JSON.parse(readFileSync(f, 'utf8')))
         console.log(report(values.recount ? results.map(recount) : results))
     }
-    else if (cmd === 'clean') await clean(values.tag)
+    else if (cmd === 'clean') await clean(values.tag, values['task-set'])
     else console.log(USAGE)
 } catch (e) {
     console.error(e.message)

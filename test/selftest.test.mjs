@@ -13,7 +13,7 @@ import { runTask, exclusive, dodgy } from '../lib/run.mjs'
 import { command, foundBeforeScript, parseStream, prompt, scriptRun, scriptsOnlyRead } from '../lib/agents.mjs'
 import { report } from '../lib/report.mjs'
 import { appScope } from '../lib/fixtures.mjs'
-import tasks from '../tasks/index.mjs'
+import tasks from '../tasks/v1/index.mjs'
 
 // Task locks live in the temp folder, so a run going on this machine would stall the exclusive tasks here.
 process.env.TMPDIR = mkdtempSync(join(tmpdir(), 'snbench-selftest-'))
@@ -170,7 +170,7 @@ test('snbench never writes a system property: each write flushes every cache on 
     for (const write of [() => sn.create('sys_properties', { name: 'snbt.a' }), () => sn.post('sys_properties', {}), () => sn.insert('sys_properties', {}), () => sn.update('sys_properties', 'p0', {})]) await assert.rejects(write(), /never writes system properties/)
     const dir = join(import.meta.dirname, '../tasks')
     // The two app-install tasks' subject is an app that carries one property; everything else seeds another table.
-    const seeds = readdirSync(dir).filter((f) => !/^app-install(-xml)?\.mjs$/.test(f) && /sys_properties/.test(readFileSync(join(dir, f), 'utf8')))
+    const seeds = readdirSync(dir, { recursive: true }).filter((f) => f.endsWith('.mjs') && !/(^|[/\\])app-install(-xml)?\.mjs$/.test(f) && /sys_properties/.test(readFileSync(join(dir, f), 'utf8')))
     assert.deepEqual(seeds, [])
 })
 
