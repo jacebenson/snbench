@@ -12,6 +12,7 @@ import { findPrompt, answerPath, found } from '../lib/find.mjs'
 import { validateOpenCode, openCodeCommand, openCodeTranscript } from '../lib/opencode.mjs'
 import { fetchCostBasis, applyCostProvenance } from '../lib/pricing.mjs'
 import { report } from '../lib/report.mjs'
+import { progressTable } from '../lib/progress.mjs'
 import tasks from '../tasks/index.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -170,20 +171,18 @@ async function run(opts) {
     mkdirSync(out, { recursive: true })
     const file = prior ? resolve(opts.resume) : join(out, `${runId}-${adapter.name}-${track}${track === 'agent' ? '-' + encodeURIComponent(model) : ''}.json`)
 
-    const totalAttempts = list.length * attempts
-    let completed = 0
+    const progress = progressTable(list, attempts)
+    console.log(progress.header)
     // See dodgy: such an attempt is rerun on fresh records.
     async function attempt(task, n, label) {
         const tag = `${task.id}${attempts > 1 ? ` #${n}` : ''}${label}`
-        if (process.stdout.isTTY) process.stdout.write(`${tag} ... `)
-        else console.log(`[${completed + 1}/${totalAttempts}] ${tag} ...`)
+        console.log(progress.start(task, n, label))
         await healthy(sn)
         let rec = await runTask(sn, task, { track, root, attempt: n, agent })
         stopIfRefused(rec)
         for (let retry = 1; dodgy(rec) && retry <= 2; retry++) {
             result.discarded.push(rec)
-            if (process.stdout.isTTY) process.stdout.write(`instance errors, retrying (${retry}/2) ... `)
-            else console.log(`  ${tag}: instance errors, retrying (${retry}/2) ...`)
+            console.log(`  ${tag}: instance errors, retrying (${retry}/2) ...`)
             await healthy(sn)
             rec = await runTask(sn, task, { track, root, attempt: n, agent })
             stopIfRefused(rec)
@@ -193,11 +192,9 @@ async function run(opts) {
         applyCostProvenance(rec, costBasis)
         if (costBasis && rec.list_cost_usd !== undefined && !result.cost_basis) result.cost_basis = costBasis
         const failed = rec.checks.filter((x) => !x.ok).map((x) => x.what)
-        const outcome = rec.pass ? 'pass' : `${rec.discounted ? 'discounted' : 'fail'}${rec.error ? ` (${rec.error})` : ''}${failed.length ? `: ${failed.join('; ')}` : ''}`
-        if (process.stdout.isTTY) console.log(outcome)
-        else console.log(`  ${tag}: ${outcome} (${rec.seconds}s${rec.cost_usd != null ? `, $${rec.cost_usd.toFixed(4)}` : ''})`)
+        const outcome = rec.pass ? 'PASS' : `${rec.setup_failed ? 'SETUP ERROR' : rec.discounted ? 'DISCOUNTED' : rec.error ? 'ERROR' : 'FAIL'}${rec.error ? ` (${rec.error})` : ''}${failed.length ? `: ${failed.join('; ')}` : ''}`
+        console.log(progress.result(task, n, outcome, rec.seconds, rec.cost_usd, label))
         if (rec.teardown_errors.length) console.log(`  teardown: ${rec.teardown_errors.join('; ')}`)
-        completed++
         return rec
     }
     const save = () => writeFileSync(file, JSON.stringify(result, null, 2))
