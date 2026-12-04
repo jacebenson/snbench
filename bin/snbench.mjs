@@ -13,8 +13,8 @@ import { validateOpenCode, openCodeCommand, openCodeTranscript } from '../lib/op
 import { fetchCostBasis, applyCostProvenance } from '../lib/pricing.mjs'
 import { report } from '../lib/report.mjs'
 import { progressTable, progressDisplay } from '../lib/progress.mjs'
-import tasks from '../tasks/index.mjs'
-import { taskSet } from '../lib/tasksets.mjs'
+import tasks from '../tasks/v1/index.mjs'
+import { taskSet, canonicalTaskSet } from '../lib/tasksets.mjs'
 import { ticketMean } from '../lib/ticket-report.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -24,11 +24,11 @@ if (existsSync('.env')) process.loadEnvFile('.env')
 
 const USAGE = `snbench ${VERSION}: a benchmark for ServiceNow CLIs and MCP servers
 
-  snbench list [--markdown] [--task-set operations|tickets-v1]
+  snbench list [--markdown] [--task-set v1|v2]
   snbench run --adapter <name> [--track agent|oracle|nop] [--model haiku] [--tasks a,b]
               [--category c] [--reads-only] [--attempts 1] [--timeout 900] [--budget 2]
               [--agent claude|opencode] [--agent-cmd "<template>"] [--out results] [--resume results/<run>.json]
-              [--label "what this run tries"] [--task-set operations|tickets-v1]
+              [--label "what this run tries"] [--task-set v1|v2]
   snbench find --adapter <name> [--model haiku] [--tasks a,b] [--attempts 1] [--jobs 1]
               [--timeout 300] [--budget 2] [--out results] [--label "..."]
   snbench report [--recount] <result.json>...
@@ -51,7 +51,7 @@ function loadAdapter(name) {
 }
 
 // What a run was graded with: the commit, and a digest of the task and check code.
-function revision(setName = 'operations') {
+function revision(setName = 'v1') {
     let commit = null
     try {
         commit = execSync('git rev-parse --short HEAD', { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()
@@ -59,7 +59,7 @@ function revision(setName = 'operations') {
         // Not a git checkout, such as an npm install.
     }
     const h = createHash('sha256')
-    for (const d of (setName === 'tickets-v1' ? ['tasks', 'tickets', 'lib'] : ['tasks', 'lib'])) for (const f of readdirSync(join(ROOT, d)).sort()) h.update(f).update(readFileSync(join(ROOT, d, f)))
+    for (const d of (canonicalTaskSet(setName) === 'v2' ? ['tasks/v1', 'tasks/v2', 'lib'] : ['tasks/v1', 'lib'])) for (const f of readdirSync(join(ROOT, d)).sort()) h.update(f).update(readFileSync(join(ROOT, d, f)))
     return { commit, tasks_digest: h.digest('hex').slice(0, 16) }
 }
 
@@ -107,11 +107,12 @@ const stopIfRefused = (rec) => {
 }
 
 async function run(opts) {
+    opts = { ...opts, 'task-set': canonicalTaskSet(opts['task-set']) }
     const track = opts.track || 'agent'
     if (!['agent', 'oracle', 'nop'].includes(track)) throw new Error('--track is agent, oracle or nop')
     if (track === 'agent' && !opts.adapter) throw new Error('--adapter is required for the agent track')
     const originalAdapter = opts.adapter ? loadAdapter(opts.adapter) : { name: track }
-    const adapter = opts['task-set'] === 'tickets-v1' ? { ...originalAdapter,
+    const adapter = opts['task-set'] === 'v2' ? { ...originalAdapter,
         allowed_tools: (originalAdapter.allowed_tools || []).map(tool => tool === 'Read' ? 'Read(./**)' : tool === 'Write' ? 'Write(./**)' : tool) } : originalAdapter
     const runner = opts.agent || 'claude'
     if (!['claude', 'opencode'].includes(runner)) throw new Error('--agent is claude or opencode')
@@ -120,18 +121,18 @@ async function run(opts) {
     if (runner === 'opencode') validateOpenCode(adapter, model)
     const list = pick(opts)
     const attempts = Number(opts.attempts || 1)
-    if (opts['task-set'] === 'tickets-v1') {
+    if (opts['task-set'] === 'v2') {
         if (!list.length) throw new Error('No ticket tasks selected')
         if (!Number.isInteger(attempts) || attempts < 1) throw new Error('Ticket attempts must be a positive integer')
-        if (opts.jobs && Number(opts.jobs) !== 1) throw new Error('tickets-v1 runs serially; parallel jobs are not supported')
-        if (opts['agent-cmd']) throw new Error('tickets-v1 requires a built-in runner with task-local file permissions')
+        if (opts.jobs && Number(opts.jobs) !== 1) throw new Error('v2 runs serially; parallel jobs are not supported')
+        if (opts['agent-cmd']) throw new Error('v2 requires a built-in runner with task-local file permissions')
     }
     // A run cut off part way carries on in its own file and folder, skipping the attempts it has.
     const prior = opts.resume ? JSON.parse(readFileSync(opts.resume, 'utf8')) : null
     if (prior && (prior.adapter !== adapter.name || prior.track !== track || (prior.agent_runner || 'claude') !== runner || prior.model !== (track === 'agent' ? model : null))) {
         throw new Error(`${opts.resume} is a ${prior.adapter} ${prior.track} run on ${prior.model}, not this one`)
     }
-    if (prior && (prior.task_set || 'operations') !== taskSet(opts['task-set']).id) throw new Error('Cannot resume a different task set')
+    if (prior && canonicalTaskSet(prior.task_set) !== taskSet(opts['task-set']).id) throw new Error('Cannot resume a different task set')
     const sn = await connect()
     const runId = prior?.run_id || new Date().toISOString().slice(0, 10) + '-' + rand(4)
     const root = resolve('runs', runId)
@@ -162,7 +163,8 @@ async function run(opts) {
         benchmark: `snbench ${VERSION}`,
         canary: CANARY,
         ...revision(opts['task-set']),
-        ...(opts['task-set'] === 'tickets-v1' ? { task_set: 'tickets-v1', grading_version: 'required-optional-v1' } : {}),
+        task_set: opts['task-set'],
+        ...(opts['task-set'] === 'v2' ? { grading_version: 'required-optional-v1' } : {}),
         run_id: runId,
         date: new Date().toISOString(),
         adapter: adapter.name,
@@ -182,7 +184,7 @@ async function run(opts) {
     if (prior) Object.assign(result, prior, { resumed: [...(prior.resumed || []), { date: result.date, ...revision(opts['task-set']) }] })
     const out = resolve(opts.out || 'results')
     mkdirSync(out, { recursive: true })
-    const file = prior ? resolve(opts.resume) : join(out, `${runId}-${opts['task-set'] === 'tickets-v1' ? 'tickets-v1-' : ''}${adapter.name}-${track}${track === 'agent' ? '-' + encodeURIComponent(model) : ''}.json`)
+    const file = prior ? resolve(opts.resume) : join(out, `${runId}-${opts['task-set'] === 'v2' ? 'v2-' : ''}${adapter.name}-${track}${track === 'agent' ? '-' + encodeURIComponent(model) : ''}.json`)
 
     const progress = progressDisplay(progressTable(list, attempts))
     progress.header()
@@ -230,7 +232,7 @@ async function run(opts) {
         result.attempts[i] = await attempt(list.find((t) => t.id === old.task), old.attempt, ' (second pass)')
         save()
     }
-    if (result.task_set === 'tickets-v1') console.log(`\nTicket score: ${(ticketMean(result.attempts)*100).toFixed(1)}% (raw, task-weighted). Full credit: ${result.attempts.filter(x=>x.score===1).length}/${result.attempts.length}. Results: ${file}\nWorking directories: ${root}`)
+    if (result.task_set === 'v2') console.log(`\nTicket score: ${(ticketMean(result.attempts)*100).toFixed(1)}% (raw, task-weighted). Full credit: ${result.attempts.filter(x=>x.score===1).length}/${result.attempts.length}. Results: ${file}\nWorking directories: ${root}`)
     else console.log(`\n${result.attempts.filter((x) => x.pass).length}/${result.attempts.length} passed. Results: ${file}\nWorking directories: ${root}`)
 }
 

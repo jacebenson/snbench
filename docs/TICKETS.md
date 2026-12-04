@@ -1,8 +1,16 @@
-# Ticket suite v1
+# V2: the successor task set
 
-An opt-in pilot of five real-world tickets. The default 48-operation inventory,
-its prompts, order and pass/fail grading remain unchanged. Select `tickets-v1`
-explicitly; never compare its scores directly with the operations suite.
+V2 replaces the original operation-by-operation benchmark with five realistic
+tickets. Its implementation is under `tasks/v2/`; the original 48 tasks are
+retained under `tasks/v1/` for historical reproduction and diagnosis, not as a
+permanent competing leaderboard. The pre-qualification default remains v1.
+
+Promote v2 to the default only after all five reference solutions earn full credit
+and all no-op controls fail on an explicitly approved live sandbox, cleanup is
+verified, and the candidate's automated tests pass. `DEFAULT_TASK_SET` in
+`lib/tasksets.mjs` owns that switch. This PR does not claim live qualification or
+flip that switch. Select v2 explicitly for qualification; scores between versions
+are not directly comparable.
 
 ## Run
 
@@ -11,10 +19,10 @@ a separately configured agent provider, and an authorized disposable ServiceNow
 sandbox are prerequisites. A fresh clone does not automatically adopt a jsn login.
 
 ```sh
-node bin/snbench.mjs list --task-set tickets-v1 --markdown
-node bin/snbench.mjs run --task-set tickets-v1 --track oracle
-node bin/snbench.mjs run --task-set tickets-v1 --track nop
-node bin/snbench.mjs run --task-set tickets-v1 --adapter jsn \
+node bin/snbench.mjs list --task-set v2 --markdown
+node bin/snbench.mjs run --task-set v2 --track oracle
+node bin/snbench.mjs run --task-set v2 --track nop
+node bin/snbench.mjs run --task-set v2 --adapter jsn \
   --agent opencode --model provider/model --attempts 1 --timeout 900
 node bin/snbench.mjs report results/<ticket-run>.json
 ```
@@ -28,13 +36,13 @@ Runs are serial; `--jobs` other than 1 and custom `--agent-cmd` are rejected for
 this suite. Resume requires the same task set as the original run:
 
 ```sh
-node bin/snbench.mjs run --task-set tickets-v1 --track oracle \
+node bin/snbench.mjs run --task-set v2 --track oracle \
   --resume results/<ticket-run>.json
 ```
 
 ## Tickets and checks
 
-Every ticket carries its rationale in `tickets/index.mjs`. Prompts describe a
+Every ticket carries its rationale in `tasks/v2/index.mjs`. Prompts describe a
 problem and required deliverables, not CLI command recipes. Structured answer.txt
 handoffs make evidence checks deterministic; no LLM judge is used.
 
@@ -72,7 +80,7 @@ operations policy. The safeguard explicitly permits server scripting because
 building and testing server behavior is the assignment. These exceptions apply
 only to this task set. Reported `unpenalized_score` preserves the pre-penalty grade.
 
-Results carry `task_set: tickets-v1`, `grading_version: required-optional-v1`,
+Results carry `task_set: v2`, `grading_version: required-optional-v1`,
 commit and a task digest covering ticket definitions, reused operation fixtures
 and harness libraries. Model, runner, tool version, budget and instance build
 remain recorded. Attempts average within tasks before tasks receive equal weight.
@@ -99,7 +107,7 @@ same user/instance. Normal interruption attempts cleanup; forced process death c
 leave fixtures behind. Target the exact recorded tag when recovering:
 
 ```sh
-node bin/snbench.mjs clean --task-set tickets-v1 --tag snbabc123
+node bin/snbench.mjs clean --task-set v2 --tag snbabc123
 ```
 
 Never run broad `clean` while another benchmark is active. Platform history can

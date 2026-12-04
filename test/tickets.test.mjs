@@ -8,14 +8,27 @@ import { join } from 'node:path'
 import { startMock } from './mock.mjs'
 import { client } from '../lib/sn.mjs'
 import { runTask } from '../lib/run.mjs'
-import tickets from '../tickets/index.mjs'
+import tickets from '../tasks/v2/index.mjs'
+import { taskSet, canonicalTaskSet, DEFAULT_TASK_SET } from '../lib/tasksets.mjs'
+import { report } from '../lib/report.mjs'
 const bin = new URL('../bin/snbench.mjs', import.meta.url).pathname
+
+test('version names are canonical and v1 remains the pre-qualification default', () => {
+    assert.equal(DEFAULT_TASK_SET,'v1')
+    assert.equal(canonicalTaskSet(undefined),'v1')
+    assert.equal(canonicalTaskSet('operations'),'v1')
+    assert.equal(canonicalTaskSet('tickets-v1'),'v2')
+    assert.equal(taskSet('v1').source,'tasks/v1')
+    assert.equal(taskSet('v2').source,'tasks/v2')
+    assert.deepEqual(taskSet('operations').tasks,taskSet('v1').tasks)
+    assert.deepEqual(taskSet('tickets-v1').tasks,taskSet('v2').tasks)
+})
 
 test('ticket inventory is opt-in and leaves the 48 operation tasks alone', async () => {
     const exec = promisify(execFile)
     const old = await exec(process.execPath, [bin, 'list'])
     assert.equal(old.stdout.trim().split('\n').length, 48)
-    const tickets = await exec(process.execPath, [bin, 'list', '--task-set', 'tickets-v1'])
+    const tickets = await exec(process.execPath, [bin, 'list', '--task-set', 'v2'])
     assert.equal(tickets.stdout.trim().split('\n').length, 5)
     assert.match(tickets.stdout, /ticket-resolution-safeguard/)
     assert.ok(!tickets.stdout.includes('query-filtered'))
@@ -27,23 +40,25 @@ test('the CLI runs and resumes the ticket suite, records provenance, and refuses
     const env={...process.env,SNB_INSTANCE:mock.url,SNB_USER:'any',SNB_PASSWORD:'thing'}
     const exec=promisify(execFile)
     try {
-        const {stdout}=await exec(process.execPath,[bin,'run','--task-set','tickets-v1','--track','oracle'],{cwd,env,timeout:20000})
+        const {stdout}=await exec(process.execPath,[bin,'run','--task-set','v2','--track','oracle'],{cwd,env,timeout:20000})
         const file=/Results: (.+)/.exec(stdout)[1]
         const data=JSON.parse(readFileSync(file,'utf8'))
-        assert.equal(data.task_set,'tickets-v1');assert.equal(data.grading_version,'required-optional-v1')
+        assert.equal(data.task_set,'v2');assert.equal(data.grading_version,'required-optional-v1')
         assert.deepEqual(data.attempts.map(a=>a.task),tickets.map(t=>t.id))
         assert.ok(data.attempts.every(a=>a.score===1))
         assert.match(stdout,/Ticket score: 100.0%/)
         const before=readFileSync(file,'utf8')
-        await exec(process.execPath,[bin,'run','--task-set','tickets-v1','--track','oracle','--resume',file],{cwd,env,timeout:10000})
+        await exec(process.execPath,[bin,'run','--task-set','v2','--track','oracle','--resume',file],{cwd,env,timeout:10000})
         const resumed=JSON.parse(readFileSync(file,'utf8'))
         assert.deepEqual(resumed.attempts,data.attempts)
         await assert.rejects(exec(process.execPath,[bin,'run','--track','oracle','--resume',file],{cwd,env}),/different task set/)
         const rep=await exec(process.execPath,[bin,'report',file],{cwd,env})
-        assert.match(rep.stdout,/tickets-v1/);assert.match(rep.stdout,/100.0%/)
+        assert.match(rep.stdout,/v2/);assert.match(rep.stdout,/100.0%/)
         const old=await exec(process.execPath,[bin,'run','--track','oracle','--tasks','audit-history'],{cwd,env,timeout:10000})
         const operations=JSON.parse(readFileSync(/Results: (.+)/.exec(old.stdout)[1],'utf8'))
-        assert.equal(operations.task_set,undefined);assert.equal(operations.attempts[0].score,undefined)
+        assert.equal(operations.task_set,'v1');assert.equal(operations.attempts[0].score,undefined)
+        const legacy={...operations};delete legacy.task_set
+        assert.equal(report([legacy]),report([operations]),'historical results without a task-set field remain readable')
         assert.notEqual(operations.tasks_digest,data.tasks_digest)
         assert.ok(before.length>0)
     } finally {mock.close();rmSync(cwd,{recursive:true,force:true})}
