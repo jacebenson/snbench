@@ -12,7 +12,7 @@ import { findPrompt, answerPath, found } from '../lib/find.mjs'
 import { validateOpenCode, openCodeCommand, openCodeTranscript } from '../lib/opencode.mjs'
 import { fetchCostBasis, applyCostProvenance } from '../lib/pricing.mjs'
 import { report } from '../lib/report.mjs'
-import { progressTable } from '../lib/progress.mjs'
+import { progressTable, progressDisplay } from '../lib/progress.mjs'
 import tasks from '../tasks/index.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -75,7 +75,7 @@ function pick(opts) {
 }
 
 // Waits until the instance answers five reads in a row, so a run sits out an outage instead of discounting through it.
-async function healthy(sn) {
+async function healthy(sn, log = console.log) {
     for (let waited = 0; ; waited++) {
         throwIfStopping()
         let ok = 0
@@ -93,7 +93,7 @@ async function healthy(sn) {
             ok++
         }
         if (ok === 5) return
-        if (waited % 60 === 0) console.log(`\n  instance not answering (${lastErr || 'unknown error'}), waiting (${new Date().toISOString().slice(11, 16)} UTC)`)
+        if (waited % 60 === 0) log(`\n  instance not answering (${lastErr || 'unknown error'}), waiting (${new Date().toISOString().slice(11, 16)} UTC)`)
         await new Promise((r) => setTimeout(r, 10000))
     }
 }
@@ -171,19 +171,23 @@ async function run(opts) {
     mkdirSync(out, { recursive: true })
     const file = prior ? resolve(opts.resume) : join(out, `${runId}-${adapter.name}-${track}${track === 'agent' ? '-' + encodeURIComponent(model) : ''}.json`)
 
-    const progress = progressTable(list, attempts)
-    console.log(progress.header)
-    // See dodgy: such an attempt is rerun on fresh records.
+    const progress = progressDisplay(progressTable(list, attempts))
+    progress.header()
     async function attempt(task, n, label) {
+        progress.begin(task, n, label)
+        try { return await executeAttempt(task, n, label) }
+        finally { progress.close() }
+    }
+    // See dodgy: such an attempt is rerun on fresh records.
+    async function executeAttempt(task, n, label) {
         const tag = `${task.id}${attempts > 1 ? ` #${n}` : ''}${label}`
-        console.log(progress.start(task, n, label))
-        await healthy(sn)
+        await healthy(sn, progress.note)
         let rec = await runTask(sn, task, { track, root, attempt: n, agent })
         stopIfRefused(rec)
         for (let retry = 1; dodgy(rec) && retry <= 2; retry++) {
             result.discarded.push(rec)
-            console.log(`  ${tag}: instance errors, retrying (${retry}/2) ...`)
-            await healthy(sn)
+            progress.note(`  ${tag}: instance errors, retrying (${retry}/2) ...`)
+            await healthy(sn, progress.note)
             rec = await runTask(sn, task, { track, root, attempt: n, agent })
             stopIfRefused(rec)
         }
@@ -193,7 +197,7 @@ async function run(opts) {
         if (costBasis && rec.list_cost_usd !== undefined && !result.cost_basis) result.cost_basis = costBasis
         const failed = rec.checks.filter((x) => !x.ok).map((x) => x.what)
         const outcome = rec.pass ? 'PASS' : `${rec.setup_failed ? 'SETUP ERROR' : rec.discounted ? 'DISCOUNTED' : rec.error ? 'ERROR' : 'FAIL'}${rec.error ? ` (${rec.error})` : ''}${failed.length ? `: ${failed.join('; ')}` : ''}`
-        console.log(progress.result(task, n, outcome, rec.seconds, rec.cost_usd, label))
+        progress.finish(task, n, outcome, rec, label)
         if (rec.teardown_errors.length) console.log(`  teardown: ${rec.teardown_errors.join('; ')}`)
         return rec
     }
