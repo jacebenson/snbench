@@ -1,7 +1,7 @@
 # snbench
 
 A benchmark for ServiceNow command-line tools and MCP servers. An AI agent works through
-47 tasks on a real ServiceNow instance, allowed to use only the tool under test, and
+48 tasks on a real ServiceNow instance, allowed to use only the tool under test, and
 each task is graded by checking the instance afterwards. Running the same tasks with the
 same model through different tools shows which tool gets work done, how often, and at
 what cost in tokens and time.
@@ -23,7 +23,7 @@ effort and its permissions are not a proven sandbox.
 ## How a task runs
 
 1. **Seed.** The harness makes a fresh tag such as `snbq7k2xp` and creates the task's
-   records under it over REST: incidents, properties, scripts, an ATF suite, whatever the
+   records under it over REST: incidents, buildings, scripts, an ATF suite, whatever the
    task needs. Values, counts and which record is the decoy are random on every attempt,
    so an answer cannot be memorised or carried over.
 2. **Work.** Claude Code runs in print mode in an empty working directory. It gets the
@@ -44,7 +44,7 @@ nothing, which proves the checks cannot pass by accident.
 | Category | Tasks | Covers |
 | --- | --- | --- |
 | query | 8 | encoded queries, paging past 1000 rows, counts by group, display values, dot-walking, the dictionary, choice values |
-| write | 4 | create, update and delete by filter, setting a reference by name |
+| write | 5 | create, update and delete by filter, setting a reference by name, an ACL that needs security_admin elevation |
 | files | 4 | binary attachment download and upload, reading and writing work notes |
 | script | 6 | running a server-side script, pulling and pushing script fields byte for byte, a new Script Include, a business rule, a fix script that travels in an update set |
 | debug | 12 | code search across script tables, the system log, audit history, what a table audits, the logic that applies to a table, a saved Access Analyzer analysis, which notification an insert sends, what another user can read, why a flow did not start, failed import rows, transform map coalescing, user criteria |
@@ -57,7 +57,8 @@ inherited column, the comment that is not a work note.
 
 [docs/TOOL-ISSUES.md](docs/TOOL-ISSUES.md) holds what the 22 and 23 Nov 2026 run found in each
 tool, with the evidence, written as drafts for each tool's issue tracker, and what it found in
-snbench itself. [docs/RESULTS.md](docs/RESULTS.md) has that run's scores for every tool and model.
+snbench itself. [docs/RESULTS.md](docs/RESULTS.md) has that run's scores for every tool and model,
+and [docs/RESULTS-HAIKU-4-5.md](docs/RESULTS-HAIKU-4-5.md) the 29 and 30 Nov 2026 run of all 47 tasks on Haiku 4.5.
 
 ## Quick start
 
@@ -117,6 +118,8 @@ small scoped app.
 
 - Give the benchmark its own admin user. Set `SNB_INSTANCE`, and `SNB_USER` and
   `SNB_PASSWORD`, or `SNB_CLIENT_ID` and `SNB_CLIENT_SECRET` for OAuth.
+- `acl-elevation` needs that user to hold `security_admin` as well as `admin`, and the tool to keep one
+  session from command to command, since the elevation lives on it.
 - Current releases refuse basic auth on REST from a user who can sign in interactively
   until that user holds `snc_basic_auth_api_access`. The system log says so; the harness
   only sees a 401. Grant the role, or use OAuth.
@@ -199,6 +202,29 @@ a search, the tool's other output, the root help alone, or nowhere, so guessed).
 these per run with the passes of attempts that read help and of those that did not. An MCP server
 has no help pages, so its searches are Claude Code's ToolSearch calls.
 
+It also records the tool's write guards, which are the tool working as meant and not a mistake, so
+they are counted apart from the refused commands and change no score. A guard is the tool declining
+a valid write until it is confirmed (`sn script run` without `--yes`), or told its target (jsn until
+`--expect-scope` and `--expect-update-set` match), or only previewing it (`jsn import load` without
+`--yes`). Each adapter lists its tool's guards, and an attempt's `guards` holds:
+
+- `refused`: refusals by kind. `{}` means the adapter says the tool has no guard; `null` means it
+  lists none either way, which the report shows as "not recognised". A listed guard never met is 0.
+- what came of each refused write: `through` (accepted later with the guard's flag, with
+  `extra_calls` the calls to the tool it took, leaving out calls the instance broke), `errored`
+  (passed the guard, then failed), `around` (a script or raw request that writes ran after the
+  refusal; whether it made the same write is not checked) or `gave_up`
+- `first_time`: commands accepted with a guard's flag and no refusal before
+- `unrecognised`: failed calls that read like a confirmation guard but match none listed. A refusal
+  to write without a stated target reads differently in every tool, so this does not catch those.
+
+A refused write is counted by its command (`updatesets commit`), so two writes by one command that
+are refused together are one refused write. For the older measures a guard refusal is still not a
+refused command: `bad_commands` never counted one, and `calls_before_work` takes it for an accepted
+command. `snbench report --recount <result.json>` counts guards again from the transcripts in
+`./runs`, for a run from before they were recorded or an adapter whose list has grown. It does not
+change the result file.
+
 Run Claude Haiku 4.5 (`--model claude-haiku-4-5-20251001`) as well as the current models when help is
 the question. The newer models find most commands from almost any help page, so the weaker model is
 where two designs separate.
@@ -252,8 +278,10 @@ report gives a Marked down column and, per task, how many passes it marked down.
 A task is one module in `tasks/` exporting `id`, `category`, `writes`, `capability`,
 `trap`, `instruction(c)`, `setup(sn, c)`, `solve(sn, c)`, `verify(c, answer, sn)` and
 `sweep`. Mark every record it seeds with `c.tag`, create them through `c.create` so they
-are cleaned up, and add it to `tasks/index.mjs`. A task that changes state every attempt
-shares, such as a system property or the user's current update set, sets `exclusive: true`
+are cleaned up, and add it to `tasks/index.mjs`. snbench never writes a system property: each write
+flushes every cache on the instance and slows every other run, so `lib/sn.mjs` refuses one.
+Plain rows go in a table with no rules of its own, such as `cmn_building`. A task that changes state every attempt
+shares, such as the user's current update set, sets `exclusive: true`
 and then takes turns with the same task in other runs on the machine, so several tools can
 run at once against one instance. Tasks that switch the user's selected update set or scope,
 or need it to stay put while they run, set `exclusive: 'selection'` and take turns with each

@@ -4,7 +4,6 @@ import { test, before, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtempSync, readdirSync, readFileSync } from 'node:fs'
 import { execFile } from 'node:child_process'
-import { createServer } from 'node:http'
 import { promisify } from 'node:util'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -41,9 +40,9 @@ function leftovers(tag) {
     return out
 }
 
-test('47 tasks, each with a unique id and every part', () => {
-    assert.equal(tasks.length, 47)
-    assert.equal(new Set(tasks.map((t) => t.id)).size, 47)
+test('48 tasks, each with a unique id and every part', () => {
+    assert.equal(tasks.length, 48)
+    assert.equal(new Set(tasks.map((t) => t.id)).size, 48)
     for (const t of tasks) for (const k of ['id', 'category', 'capability', 'trap', 'instruction', 'solve', 'verify']) assert.ok(t[k], `${t.id} has ${k}`)
 })
 
@@ -166,24 +165,13 @@ test('a long company code trims the tag so the app scope stays within 18 charact
     assert.throws(() => appScope('123456789', 'snbq7k2xp'))
 })
 
-test('a property POST that landed but answered 500 is not inserted again', async () => {
-    const rows = []
-    const server = createServer((req, res) => {
-        res.setHeader('Content-Type', 'application/json')
-        if (req.method === 'GET') return res.end(JSON.stringify({ result: rows }))
-        let body = ''
-        req.on('data', (d) => (body += d)).on('end', () => {
-            const row = { sys_id: 'p' + rows.length, ...JSON.parse(body) }
-            if (rows.some((r) => r.name === row.name)) return res.writeHead(403).end('{"error":{"message":"Operation Failed"}}')
-            rows.push(row)
-            res.writeHead(500).end('{}')
-        })
-    })
-    await new Promise((r) => server.listen(0, r))
-    const made = await client(`http://localhost:${server.address().port}`, 'Basic x').create('sys_properties', { name: 'snbt.a', value: 'x' }).finally(() => server.close())
-    assert.equal(made.sys_id, 'p0')
-    assert.equal(rows.length, 1)
-    assert.equal(rows[0].ignore_cache, 'true', 'a harness property must not flush every cache on the instance')
+test('snbench never writes a system property: each write flushes every cache on the instance', async () => {
+    const sn = client('http://localhost:1', 'Basic x')
+    for (const write of [() => sn.create('sys_properties', { name: 'snbt.a' }), () => sn.post('sys_properties', {}), () => sn.insert('sys_properties', {}), () => sn.update('sys_properties', 'p0', {})]) await assert.rejects(write(), /never writes system properties/)
+    const dir = join(import.meta.dirname, '../tasks')
+    // The two app-install tasks' subject is an app that carries one property; everything else seeds another table.
+    const seeds = readdirSync(dir).filter((f) => !/^app-install(-xml)?\.mjs$/.test(f) && /sys_properties/.test(readFileSync(join(dir, f), 'utf8')))
+    assert.deepEqual(seeds, [])
 })
 
 test('an exclusive task waits for the same task in another run to finish', async () => {

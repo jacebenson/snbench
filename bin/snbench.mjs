@@ -7,9 +7,9 @@ import { execSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { connect } from '../lib/sn.mjs'
 import { runTask, rand, dodgy } from '../lib/run.mjs'
-import { DEFAULT_AGENT, agentEnv, runAgent, stopAgents, stopping, throwIfStopping } from '../lib/agents.mjs'
+import { DEFAULT_AGENT, agentEnv, guards, runAgent, stopAgents, stopping, throwIfStopping } from '../lib/agents.mjs'
 import { findPrompt, answerPath, found } from '../lib/find.mjs'
-import { validateOpenCode, openCodeCommand } from '../lib/opencode.mjs'
+import { validateOpenCode, openCodeCommand, openCodeTranscript } from '../lib/opencode.mjs'
 import { fetchCostBasis, applyCostProvenance } from '../lib/pricing.mjs'
 import { report } from '../lib/report.mjs'
 import tasks from '../tasks/index.mjs'
@@ -28,7 +28,7 @@ const USAGE = `snbench ${VERSION}: a benchmark for ServiceNow CLIs and MCP serve
               [--label "what this run tries"]
   snbench find --adapter <name> [--model haiku] [--tasks a,b] [--attempts 1] [--jobs 1]
               [--timeout 300] [--budget 2] [--out results] [--label "..."]
-  snbench report <result.json>...
+  snbench report [--recount] <result.json>...
   snbench clean [--tag snbabc123]
 
 The instance and credentials come from SNB_INSTANCE and SNB_USER/SNB_PASSWORD (or
@@ -296,6 +296,22 @@ async function clean(tag = 'snb') {
     console.log(`Removed ${n} records.`)
 }
 
+// A result with its guard measures counted again from the transcripts in ./runs, so a run from before they were recorded,
+// or before an adapter listed a guard, can be reported. The result file is not changed. A retry overwrites an attempt's
+// transcript, so one whose length is not the attempt's is left uncounted.
+function recount(r) {
+    const adapter = loadAdapter(r.adapter)
+    const attempts = r.attempts.map(({ guards: _, ...x }) => {
+        const file = resolve('runs', r.run_id, `${x.task}-${x.attempt}`, 'agent.out')
+        const out = existsSync(file) ? readFileSync(file, 'utf8') : ''
+        if (!out || out.length !== x.output_chars) return x
+        return { ...x, guards: guards(r.agent_runner === 'opencode' ? openCodeTranscript(out) : out, adapter) }
+    })
+    const left = attempts.filter((x) => !x.guards).length
+    if (left) console.error(`${r.run_id}: no transcript for ${left} of ${attempts.length} attempts, left out of the guard counts.`)
+    return { ...r, attempts }
+}
+
 function list(markdown) {
     if (markdown) {
         console.log('| # | Task | Category | Writes | Mock | What it tests | The trap |\n| --- | --- | --- | --- | --- | --- | --- |')
@@ -323,6 +339,7 @@ const { positionals, values } = parseArgs({
         tag: { type: 'string' },
         jobs: { type: 'string' },
         markdown: { type: 'boolean' },
+        recount: { type: 'boolean' },
         help: { type: 'boolean', short: 'h' },
     },
 })
@@ -340,7 +357,10 @@ try {
     if (cmd === 'run') await run(values)
     else if (cmd === 'list') list(values.markdown)
     else if (cmd === 'find') await find(values)
-    else if (cmd === 'report') console.log(report(rest.map((f) => JSON.parse(readFileSync(f, 'utf8')))))
+    else if (cmd === 'report') {
+        const results = rest.map((f) => JSON.parse(readFileSync(f, 'utf8')))
+        console.log(report(values.recount ? results.map(recount) : results))
+    }
     else if (cmd === 'clean') await clean(values.tag)
     else console.log(USAGE)
 } catch (e) {
