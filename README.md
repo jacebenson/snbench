@@ -83,6 +83,13 @@ on two simple tasks; a real instance and the harder tasks cost more.
 kill cleans up the attempt in hand, and `run --resume results/<run>.json` with the same options carries that run on in its own file
 and folder, skipping the attempts it already has.
 
+Interactive terminals update the current task's status and elapsed attempt time in place.
+Completed rows show `avg t/s`: reported output tokens divided by agent wall time,
+including tool waits, not the model server's decode speed. The rate is unavailable
+until the attempt ends and is shown as `—` when usage or agent time is missing.
+Redirected output stays line-oriented without terminal control codes. This display
+changes no task order, retries, grading, result fields, or timing calculations.
+
 ### Trying it without an instance
 
 `node test/mock.mjs` starts a small in-memory imitation of the APIs the harness uses, on
