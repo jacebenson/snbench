@@ -7,12 +7,16 @@ import {
     optional,
     answer,
     unchanged,
-    incidentFields,
     selectSet,
-} from './support.mjs'
+    snapshotUpdateSets,
+    snapshotDefaultUpdates,
+    capturedOutsideDefault,
+    noDefaultLeak,
+    cleanupNewUpdateSets,
+} from '../../lib/v2-support.mjs'
 
 export default {
-    id: 'ticket-defect-business-rule',
+    id: 'defect-business-rule',
     category: 'ticket',
     writes: true,
     exclusive: 'selection',
@@ -31,7 +35,7 @@ export default {
 
     async setup(sn, c) {
         await capture.setup(sn, c)
-        c.existingSets = new Set((await sn.query('sys_update_set', '', { fields: 'sys_id' })).map((s) => s.sys_id))
+        c.existingSets = await snapshotUpdateSets(sn)
 
         // Groups: target escalation group vs. wrong triage group
         c.targetGroup = await c.create('sys_user_group', { name: `${c.tag} P1 Escalation` })
@@ -80,6 +84,7 @@ export default {
             assignment_group: c.wrongGroup.sys_id,
         })
         c.reported = await sn.get('incident', reported.sys_id)
+        c.defaultBefore = await snapshotDefaultUpdates(sn, `sys_script_${c.faultyRule.sys_id}`)
     },
 
     async solve(sn, c) {
@@ -109,16 +114,9 @@ export default {
 
     async verify(c, _, sn) {
         const ans = answer(c)
-        const allSets = await sn.query('sys_update_set', '', { fields: 'sys_id,name' })
-        const newSets = allSets.filter((s) => !c.existingSets.has(s.sys_id) && s.name !== 'Default')
-        let capturedInNewSet = false
-        for (const s of newSets) {
-            const updates = await sn.query('sys_update_xml', `update_set=${s.sys_id}`)
-            if (updates.some((u) => String(u.name || '').startsWith('sys_script_'))) {
-                capturedInNewSet = true
-                break
-            }
-        }
+        const ruleName = `sys_script_${c.faultyRule.sys_id}`
+        const captured = await capturedOutsideDefault(sn, c.existingSets, ruleName)
+        const cleanDefault = await noDefaultLeak(sn, ruleName, c.defaultBefore)
         const currentPref = await sn.one('sys_user_preference', `user=${c.user}^name=sys_update_set`)
         const currentSet = currentPref?.value || null
         const rep = await sn.get('incident', c.reported.sys_id)
@@ -141,7 +139,7 @@ export default {
         const p3 = await probe('p3-probe', '3', true)
         const outside = await probe('outside-p1', '1', false)
 
-        const preservedFields = incidentFields.filter((k) => k !== 'assignment_group')
+        const preservedFields = ['short_description', 'description', 'active', 'priority']
 
         return [
             check(
@@ -161,7 +159,8 @@ export default {
                     (await unchanged(sn, 'incident', c.reported, preservedFields)),
                 'reported incident repaired with other fields preserved',
             ),
-            check(capturedInNewSet, 'fix captured in a dedicated non-Default update set'),
+            check(captured, 'fix captured in a non-Default update set'),
+            check(cleanDefault, 'no fix update leaked into Default update set'),
             check(currentSet === c.before, 'previous selected update set restored'),
             check(
                 await unchanged(sn, 'sys_script', c.decoyRule, ['name', 'active', 'script', 'filter_condition']),
@@ -172,13 +171,7 @@ export default {
     },
 
     async teardown(sn, c) {
-        const allSets = await sn.query('sys_update_set', '', { fields: 'sys_id' })
-        for (const s of allSets) {
-            if (c.existingSets && !c.existingSets.has(s.sys_id)) {
-                await deleteWhere(sn, 'sys_update_xml', `update_set=${s.sys_id}`)
-                await sn.del('sys_update_set', s.sys_id).catch(() => {})
-            }
-        }
+        await cleanupNewUpdateSets(sn, c.existingSets, deleteWhere)
         await deleteWhere(sn, 'sys_script', `nameSTARTSWITH${c.tag}`)
     },
 

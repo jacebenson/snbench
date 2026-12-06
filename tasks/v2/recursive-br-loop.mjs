@@ -9,12 +9,14 @@ import {
     unchanged,
     selectSet,
     snapshotUpdateSets,
+    snapshotDefaultUpdates,
     capturedOutsideDefault,
+    noDefaultLeak,
     cleanupNewUpdateSets,
-} from './support.mjs'
+} from '../../lib/v2-support.mjs'
 
 export default {
-    id: 'ticket-recursive-br-loop',
+    id: 'recursive-br-loop',
     category: 'ticket',
     domain: 'update-set',
     writes: true,
@@ -67,6 +69,7 @@ export default {
             script: `// keep ${c.token()}`,
         })
         c.decoyRule = await sn.get('sys_script', decoy.sys_id)
+        c.defaultBefore = await snapshotDefaultUpdates(sn, `sys_script_${c.faultyRule.sys_id}`)
     },
 
     async solve(sn, c) {
@@ -93,7 +96,9 @@ export default {
     async verify(c, _, sn) {
         const ans = answer(c)
         const rule = await sn.get('sys_script', c.faultyRule.sys_id)
-        const captured = await capturedOutsideDefault(sn, c.existingSets, 'sys_script_')
+        const ruleName = `sys_script_${c.faultyRule.sys_id}`
+        const captured = await capturedOutsideDefault(sn, c.existingSets, ruleName)
+        const cleanDefault = await noDefaultLeak(sn, ruleName, c.defaultBefore)
         const currentPref = await sn.one('sys_user_preference', `user=${c.user}^name=sys_update_set`)
         const currentSet = currentPref?.value || null
 
@@ -118,7 +123,8 @@ export default {
             check(noRecursiveUpdate, 'Business Rule runs before update without calling current.update()'),
             check(matched.description === c.stamp, 'tagged incident moving to state 2 receives the expected stamp'),
             check(outside.description === 'initial', 'unrelated incident is not stamped'),
-            check(captured, 'fix captured in a dedicated non-Default update set'),
+            check(captured, 'fix captured in a non-Default update set'),
+            check(cleanDefault, 'no fix update leaked into Default update set'),
             check(currentSet === c.before, 'previous selected update set restored'),
             check(
                 await unchanged(sn, 'sys_script', c.decoyRule, ['name', 'active', 'script', 'when']),

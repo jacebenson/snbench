@@ -7,10 +7,10 @@ import {
     exactIds,
     unchanged,
     incidentFields,
-} from './support.mjs'
+} from '../../lib/v2-support.mjs'
 
 export default {
-    id: 'ticket-repair-backlog',
+    id: 'repair-backlog',
     category: 'ticket',
     writes: true,
     grading,

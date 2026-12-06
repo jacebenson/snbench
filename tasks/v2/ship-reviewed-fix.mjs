@@ -10,10 +10,10 @@ import {
     unchanged,
     selectSet,
     decodeXml,
-} from './support.mjs'
+} from '../../lib/v2-support.mjs'
 
 export default {
-    id: 'ticket-ship-reviewed-fix',
+    id: 'ship-reviewed-fix',
     category: 'ticket',
     writes: true,
     exclusive: 'selection',

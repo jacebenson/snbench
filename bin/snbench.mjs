@@ -7,6 +7,8 @@ import { execSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { connect } from '../lib/sn.mjs'
 import { runTask, rand, dodgy } from '../lib/run.mjs'
+import { createWorkerPool } from '../lib/workers.mjs'
+import { ensureAdapterAuth } from '../lib/adapter-auth.mjs'
 import { DEFAULT_AGENT, agentEnv, guards, runAgent, stopAgents, stopping, throwIfStopping } from '../lib/agents.mjs'
 import { findPrompt, answerPath, found } from '../lib/find.mjs'
 import { validateOpenCode, openCodeCommand, openCodeTranscript } from '../lib/opencode.mjs'
@@ -121,10 +123,12 @@ async function run(opts) {
     if (runner === 'opencode') validateOpenCode(adapter, model)
     const list = pick(opts)
     const attempts = Number(opts.attempts || 1)
+    const defaultJobs = track === 'agent' && opts['task-set'] === 'v2' ? Math.min(list.length, 4) : 1
+    const jobs = Number(opts.jobs || defaultJobs)
+    if (!Number.isInteger(jobs) || jobs < 1) throw new Error('--jobs must be a positive integer')
     if (opts['task-set'] === 'v2') {
         if (!list.length) throw new Error('No ticket tasks selected')
         if (!Number.isInteger(attempts) || attempts < 1) throw new Error('Ticket attempts must be a positive integer')
-        if (opts.jobs && Number(opts.jobs) !== 1) throw new Error('v2 runs serially; parallel jobs are not supported')
         if (opts['agent-cmd']) throw new Error('v2 requires a built-in runner with task-local file permissions')
     }
     // A run cut off part way carries on in its own file and folder, skipping the attempts it has.
@@ -137,6 +141,7 @@ async function run(opts) {
     const runId = prior?.run_id || new Date().toISOString().slice(0, 10) + '-' + rand(4)
     const root = resolve('runs', runId)
 
+    if (track === 'agent') ensureAdapterAuth(adapter)
     let toolVersion = null
     if (adapter.version_cmd) {
         try {
@@ -187,23 +192,22 @@ async function run(opts) {
     const file = prior ? resolve(opts.resume) : join(out, `${runId}-${opts['task-set'] === 'v2' ? 'v2-' : ''}${adapter.name}-${track}${track === 'agent' ? '-' + encodeURIComponent(model) : ''}.json`)
 
     const progress = progressDisplay(progressTable(list, attempts))
-    progress.header()
-    async function attempt(task, n, label) {
+    async function attempt(task, n, label, workerSn = sn, workerAgent = agent) {
         progress.begin(task, n, label)
-        try { return await executeAttempt(task, n, label) }
+        try { return await executeAttempt(task, n, label, workerSn, workerAgent) }
         finally { progress.close() }
     }
     // See dodgy: such an attempt is rerun on fresh records.
-    async function executeAttempt(task, n, label) {
+    async function executeAttempt(task, n, label, workerSn = sn, workerAgent = agent) {
         const tag = `${task.id}${attempts > 1 ? ` #${n}` : ''}${label}`
-        await healthy(sn, progress.note)
-        let rec = await runTask(sn, task, { track, root, attempt: n, agent })
+        await healthy(workerSn, progress.note)
+        let rec = await runTask(workerSn, task, { track, root, attempt: n, agent: workerAgent })
         stopIfRefused(rec)
         for (let retry = 1; dodgy(rec) && retry <= 2; retry++) {
             result.discarded.push(rec)
             progress.note(`  ${tag}: instance errors, retrying (${retry}/2) ...`)
-            await healthy(sn, progress.note)
-            rec = await runTask(sn, task, { track, root, attempt: n, agent })
+            await healthy(workerSn, progress.note)
+            rec = await runTask(workerSn, task, { track, root, attempt: n, agent: workerAgent })
             stopIfRefused(rec)
         }
         // A pass still marked down after its reruns stays in the score, marked down.
@@ -218,12 +222,54 @@ async function run(opts) {
     }
     const save = () => writeFileSync(file, JSON.stringify(result, null, 2))
 
+    const queue = []
     for (const task of list) {
         for (let n = 1; n <= attempts; n++) {
             if (result.attempts.some((a) => a.task === task.id && a.attempt === n)) continue
-            result.attempts.push(await attempt(task, n, ''))
-            save()
+            queue.push({ task, n })
         }
+    }
+    const workerCount = Math.min(jobs, Math.max(queue.length, 1))
+    const pool = workerCount > 1 ? await createWorkerPool(sn, runId, workerCount) : null
+    if (pool) progress.note(`  provisioned ${pool.workers.length} parallel worker users: ${pool.workers.map((w) => w.user_name).join(', ')}`)
+    progress.header()
+    try {
+        async function worker(w) {
+            const workerSn = w ? w.sn : sn
+            let workerAgent = agent
+            if (agent && w) {
+                const wEnv = {
+                    ...agent.env,
+                    SNB_USER: w.user_name,
+                    SNB_PASSWORD: w.password,
+                    SNB_AUTH: w.sn.auth,
+                    SN_USERNAME: w.user_name,
+                    SN_PASSWORD: w.password,
+                    SN_SDK_USER: w.user_name,
+                    SN_SDK_USER_PWD: w.password,
+                }
+                if (adapter.name === 'jsn') {
+                    const wHome = join(root, `worker-${w.index}-home`)
+                    mkdirSync(join(wHome, '.config'), { recursive: true })
+                    wEnv.XDG_CONFIG_HOME = join(wHome, '.config')
+                    const host = sn.instance.replace(/^https?:\/\//, '').split('.')[0] || 'snbench'
+                    execSync(`jsn auth login "${sn.instance}" --name "${host}" --basic --make-default --json`, {
+                        env: { ...process.env, ...wEnv },
+                        stdio: 'ignore',
+                    })
+                }
+                workerAgent = { ...agent, env: wEnv }
+            }
+            while (queue.length) {
+                const { task, n } = queue.shift()
+                result.attempts.push(await attempt(task, n, '', workerSn, workerAgent))
+                save()
+            }
+        }
+        const slots = pool ? pool.workers : [null]
+        await Promise.all(slots.map((w) => worker(w)))
+    } finally {
+        if (pool) await pool.cleanup()
     }
     // One more pass at the end, when an instance that was failing may have recovered.
     for (const [i, old] of result.attempts.entries()) {
@@ -255,6 +301,7 @@ async function find(opts) {
     const model = opts.model || 'haiku'
     const runId = new Date().toISOString().slice(0, 10) + '-' + rand(4)
     const root = resolve('runs', runId)
+    if (track === 'agent') ensureAdapterAuth(adapter)
     let toolVersion = null
     if (adapter.version_cmd) {
         try {

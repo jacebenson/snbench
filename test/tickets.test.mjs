@@ -30,7 +30,7 @@ test('ticket inventory is opt-in and leaves the 48 operation tasks alone', async
     assert.equal(old.stdout.trim().split('\n').length, 48)
     const tickets = await exec(process.execPath, [bin, 'list', '--task-set', 'v2'])
     assert.equal(tickets.stdout.trim().split('\n').length, 9)
-    assert.match(tickets.stdout, /ticket-resolution-safeguard/)
+    assert.match(tickets.stdout, /resolution-safeguard/)
     assert.ok(!tickets.stdout.includes('query-filtered'))
     await assert.rejects(exec(process.execPath, [bin, 'list', '--task-set', 'unknown']), /Unknown task set/)
 })
@@ -66,7 +66,7 @@ test('the CLI runs and resumes the ticket suite, records provenance, and refuses
 })
 
 test('diagnosis cannot earn credit by changing the ACL it reports', async () => {
-    const task=tickets.find(t=>t.id==='ticket-blocked-update')
+    const task=tickets.find(t=>t.id==='blocked-update')
     const mock=await startMock({port:0}), sn=client(mock.url,'Basic '+Buffer.from('any:thing').toString('base64'))
     const root=mkdtempSync(join(tmpdir(),'snbench-acl-integrity-'))
     try {
@@ -83,28 +83,28 @@ for (const task of tickets.filter(t=>t.mock!==false)) {
         try {
             const partial={...task, async solve(sn,c) {
                 const text=await task.solve(sn,c)
-                if(task.id==='ticket-disputed-change') { const a=JSON.parse(text);delete a.audit_ids;return JSON.stringify(a) }
-                if(task.id==='ticket-blocked-update') { const a=JSON.parse(text);delete a.analysis_id;return JSON.stringify(a) }
+                if(task.id==='disputed-change') { const a=JSON.parse(text);delete a.audit_ids;return JSON.stringify(a) }
+                if(task.id==='blocked-update') { const a=JSON.parse(text);delete a.analysis_id;return JSON.stringify(a) }
             }}
             const p=await runTask(sn,partial,{track:'oracle',root})
             assert.equal(p.score,0.4,JSON.stringify(p));assert.equal(p.required_passed,true);assert.equal(p.pass,false)
             const wrong={...task,async solve(sn,c) {
                 const text=await task.solve(sn,c)
-                if(task.id==='ticket-disputed-change') { const a=JSON.parse(text);a.earlier_descriptions.reverse();return JSON.stringify(a) }
-                if(task.id==='ticket-blocked-update') { const a=JSON.parse(text);a.acl_id=c.readBlock;return JSON.stringify(a) }
-                if(task.id==='ticket-repair-backlog') await sn.update('incident',c.rows.find(r=>!c.targets.some(t=>t.sys_id===r.sys_id)).sys_id,{description:'collateral change'})
-                if(task.id==='ticket-ship-reviewed-fix') await sn.update('sys_script_include',c.si.sys_id,{script:c.content.trim()})
-                if(task.id==='ticket-resolution-safeguard') {
+                if(task.id==='disputed-change') { const a=JSON.parse(text);a.earlier_descriptions.reverse();return JSON.stringify(a) }
+                if(task.id==='blocked-update') { const a=JSON.parse(text);a.acl_id=c.readBlock;return JSON.stringify(a) }
+                if(task.id==='repair-backlog') await sn.update('incident',c.rows.find(r=>!c.targets.some(t=>t.sys_id===r.sys_id)).sys_id,{description:'collateral change'})
+                if(task.id==='ship-reviewed-fix') await sn.update('sys_script_include',c.si.sys_id,{script:c.content.trim()})
+                if(task.id==='resolution-safeguard') {
                     const rule=await sn.one('sys_script',`nameSTARTSWITH${c.tag}`)
                     await sn.update('sys_script',rule.sys_id,{script:'current.setAbortAction(true);'})
                 }
-                if(task.id==='ticket-defect-business-rule') {
+                if(task.id==='defect-business-rule') {
                     await sn.update('sys_script',c.faultyRule.sys_id,{script:`current.assignment_group = '${c.targetGroup.sys_id}';`})
                 }
-                if(task.id==='ticket-recursive-br-loop') {
+                if(task.id==='recursive-br-loop') {
                     await sn.update('sys_script',c.faultyRule.sys_id,{when:'after',script:`current.description = '${c.stamp}'; current.update();`})
                 }
-                if(task.id==='ticket-scoped-app-fix') {
+                if(task.id==='scoped-app-fix') {
                     await sn.update('sys_script_include',c.si.sys_id,{sys_scope:'global'})
                 }
                 return text

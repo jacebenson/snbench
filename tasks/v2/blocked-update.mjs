@@ -10,10 +10,10 @@ import {
     incidentFields,
     rowSignature,
     fields,
-} from './support.mjs'
+} from '../../lib/v2-support.mjs'
 
 export default {
-    id: 'ticket-blocked-update',
+    id: 'blocked-update',
     category: 'ticket',
     writes: false,
     grading,

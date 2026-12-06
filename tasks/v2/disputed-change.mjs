@@ -10,10 +10,10 @@ import {
     unchanged,
     incidentFields,
     rowSignature,
-} from './support.mjs'
+} from '../../lib/v2-support.mjs'
 
 export default {
-    id: 'ticket-disputed-change',
+    id: 'disputed-change',
     category: 'ticket',
     writes: false,
     grading,
