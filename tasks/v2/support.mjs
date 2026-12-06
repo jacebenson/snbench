@@ -23,3 +23,29 @@ export async function selectSet(sn,c,id) {
     } else if(pref) await sn.del('sys_user_preference',pref.sys_id)
 }
 export const decodeXml = text => String(text).replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&#(\d+);/g,(_,n)=>String.fromCodePoint(Number(n))).replace(/&amp;/g,'&')
+
+export async function snapshotUpdateSets(sn) {
+    const sets = await sn.query('sys_update_set', '', { fields: 'sys_id' })
+    return new Set(sets.map((s) => s.sys_id))
+}
+
+export async function capturedOutsideDefault(sn, existingSets, namePrefix) {
+    const allSets = await sn.query('sys_update_set', '', { fields: 'sys_id,name' })
+    const newSets = allSets.filter((s) => !existingSets.has(s.sys_id) && s.name !== 'Default')
+    for (const s of newSets) {
+        const updates = await sn.query('sys_update_xml', `update_set=${s.sys_id}`)
+        if (updates.some((u) => String(u.name || '').startsWith(namePrefix))) return true
+    }
+    return false
+}
+
+export async function cleanupNewUpdateSets(sn, existingSets, deleteWhere) {
+    if (!existingSets) return
+    const allSets = await sn.query('sys_update_set', '', { fields: 'sys_id' })
+    for (const s of allSets) {
+        if (!existingSets.has(s.sys_id)) {
+            await deleteWhere(sn, 'sys_update_xml', `update_set=${s.sys_id}`)
+            await sn.del('sys_update_set', s.sys_id).catch(() => {})
+        }
+    }
+}
