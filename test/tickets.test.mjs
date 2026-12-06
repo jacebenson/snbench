@@ -29,7 +29,7 @@ test('ticket inventory is opt-in and leaves the 48 operation tasks alone', async
     const old = await exec(process.execPath, [bin, 'list'])
     assert.equal(old.stdout.trim().split('\n').length, 48)
     const tickets = await exec(process.execPath, [bin, 'list', '--task-set', 'v2'])
-    assert.equal(tickets.stdout.trim().split('\n').length, 8)
+    assert.equal(tickets.stdout.trim().split('\n').length, 9)
     assert.match(tickets.stdout, /ticket-resolution-safeguard/)
     assert.ok(!tickets.stdout.includes('query-filtered'))
     await assert.rejects(exec(process.execPath, [bin, 'list', '--task-set', 'unknown']), /Unknown task set/)
@@ -40,15 +40,16 @@ test('the CLI runs and resumes the ticket suite, records provenance, and refuses
     const env={...process.env,SNB_INSTANCE:mock.url,SNB_USER:'any',SNB_PASSWORD:'thing'}
     const exec=promisify(execFile)
     try {
-        const {stdout}=await exec(process.execPath,[bin,'run','--task-set','v2','--track','oracle'],{cwd,env,timeout:20000})
+        const mockable=tickets.filter(t=>t.mock!==false)
+        const {stdout}=await exec(process.execPath,[bin,'run','--task-set','v2','--track','oracle','--tasks',mockable.map(t=>t.id).join(',')],{cwd,env,timeout:20000})
         const file=/Results: (.+)/.exec(stdout)[1]
         const data=JSON.parse(readFileSync(file,'utf8'))
         assert.equal(data.task_set,'v2');assert.equal(data.grading_version,'required-optional-v1')
-        assert.deepEqual(data.attempts.map(a=>a.task),tickets.map(t=>t.id))
+        assert.deepEqual(data.attempts.map(a=>a.task),mockable.map(t=>t.id))
         assert.ok(data.attempts.every(a=>a.score===1))
         assert.match(stdout,/Ticket score: 100.0%/)
         const before=readFileSync(file,'utf8')
-        await exec(process.execPath,[bin,'run','--task-set','v2','--track','oracle','--resume',file],{cwd,env,timeout:10000})
+        await exec(process.execPath,[bin,'run','--task-set','v2','--track','oracle','--tasks',mockable.map(t=>t.id).join(','),'--resume',file],{cwd,env,timeout:10000})
         const resumed=JSON.parse(readFileSync(file,'utf8'))
         assert.deepEqual(resumed.attempts,data.attempts)
         await assert.rejects(exec(process.execPath,[bin,'run','--track','oracle','--resume',file],{cwd,env}),/different task set/)
@@ -74,7 +75,7 @@ test('diagnosis cannot earn credit by changing the ACL it reports', async () => 
     } finally {mock.close();rmSync(root,{recursive:true,force:true})}
 })
 
-for (const task of tickets) {
+for (const task of tickets.filter(t=>t.mock!==false)) {
     test(`${task.id}: optional handoff is partial credit, but a wrong required outcome is zero`, async () => {
         const mock=await startMock({port:0})
         const sn=client(mock.url,'Basic '+Buffer.from('any:thing').toString('base64'))
@@ -118,7 +119,7 @@ for (const task of tickets) {
     })
 }
 
-for (const task of tickets) {
+for (const task of tickets.filter(t=>t.mock!==false)) {
     test(`${task.id}: oracle earns full credit, nop fails, and fixtures are isolated and cleaned`, async () => {
         const mock = await startMock({port:0})
         const sn = client(mock.url, 'Basic '+Buffer.from('any:thing').toString('base64'))
