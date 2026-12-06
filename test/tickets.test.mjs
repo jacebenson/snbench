@@ -29,7 +29,7 @@ test('ticket inventory is opt-in and leaves the 48 operation tasks alone', async
     const old = await exec(process.execPath, [bin, 'list'])
     assert.equal(old.stdout.trim().split('\n').length, 48)
     const tickets = await exec(process.execPath, [bin, 'list', '--task-set', 'v2'])
-    assert.equal(tickets.stdout.trim().split('\n').length, 6)
+    assert.equal(tickets.stdout.trim().split('\n').length, 8)
     assert.match(tickets.stdout, /ticket-resolution-safeguard/)
     assert.ok(!tickets.stdout.includes('query-filtered'))
     await assert.rejects(exec(process.execPath, [bin, 'list', '--task-set', 'unknown']), /Unknown task set/)
@@ -99,6 +99,12 @@ for (const task of tickets) {
                 }
                 if(task.id==='ticket-defect-business-rule') {
                     await sn.update('sys_script',c.faultyRule.sys_id,{script:`current.assignment_group = '${c.targetGroup.sys_id}';`})
+                }
+                if(task.id==='ticket-recursive-br-loop') {
+                    await sn.update('sys_script',c.faultyRule.sys_id,{when:'after',script:`current.description = '${c.stamp}'; current.update();`})
+                }
+                if(task.id==='ticket-scoped-app-fix') {
+                    await sn.update('sys_script_include',c.si.sys_id,{sys_scope:'global'})
                 }
                 return text
             }}

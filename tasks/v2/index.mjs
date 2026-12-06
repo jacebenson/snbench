@@ -7,6 +7,8 @@ const ids = [
     'ticket-blocked-update',
     'ticket-resolution-safeguard',
     'ticket-defect-business-rule',
+    'ticket-recursive-br-loop',
+    'ticket-scoped-app-fix',
 ]
 
 export default await Promise.all(ids.map(async (id) => (await import(`./${id}.mjs`)).default))
