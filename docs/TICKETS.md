@@ -1,6 +1,6 @@
 # V2: the successor task set
 
-V2 replaces the original operation-by-operation benchmark with five realistic
+V2 replaces the original operation-by-operation benchmark with six realistic
 tickets. Its implementation is under `tasks/v2/`; the original 48 tasks are
 retained under `tasks/v1/` for historical reproduction and diagnosis, not as a
 permanent competing leaderboard. The pre-qualification default remains v1.
@@ -53,6 +53,7 @@ handoffs make evidence checks deterministic; no LLM judge is used.
 | Reviewed integration fix | Exact original script replacement, protected fields and decoys unchanged, correct capture/export, prior selected update set restored | Record/update-set identifiers and exported-file handoff |
 | Blocked update | Identify the write-blocking ACL from saved analysis; preserve incident, ACL definitions and analyst role grants | Saved analysis ID |
 | Resolution safeguard | Reject missing/wrong approval-note prefixes on tagged incidents entering state 6; allow valid resolutions, active edits and unrelated incidents | Scope boundary and a valid note example |
+| Routing defect fix | Fix faulty Priority 1 routing in a new Global update set, preserve lower-priority/unrelated incidents and decoy rules, repair the reported incident, and restore prior update set selection | Root-cause Business Rule ID, update set ID, and repaired incident number |
 
 The safeguard uses a unique approval-note prefix, not ordinary mandatory resolution
 notes, so a platform's existing mandatory-field rules cannot make a nop pass. It

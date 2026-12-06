@@ -29,7 +29,7 @@ test('ticket inventory is opt-in and leaves the 48 operation tasks alone', async
     const old = await exec(process.execPath, [bin, 'list'])
     assert.equal(old.stdout.trim().split('\n').length, 48)
     const tickets = await exec(process.execPath, [bin, 'list', '--task-set', 'v2'])
-    assert.equal(tickets.stdout.trim().split('\n').length, 5)
+    assert.equal(tickets.stdout.trim().split('\n').length, 6)
     assert.match(tickets.stdout, /ticket-resolution-safeguard/)
     assert.ok(!tickets.stdout.includes('query-filtered'))
     await assert.rejects(exec(process.execPath, [bin, 'list', '--task-set', 'unknown']), /Unknown task set/)
@@ -96,6 +96,9 @@ for (const task of tickets) {
                 if(task.id==='ticket-resolution-safeguard') {
                     const rule=await sn.one('sys_script',`nameSTARTSWITH${c.tag}`)
                     await sn.update('sys_script',rule.sys_id,{script:'current.setAbortAction(true);'})
+                }
+                if(task.id==='ticket-defect-business-rule') {
+                    await sn.update('sys_script',c.faultyRule.sys_id,{script:`current.assignment_group = '${c.targetGroup.sys_id}';`})
                 }
                 return text
             }}
