@@ -11,5 +11,6 @@
         { "kind": "confirm", "refusal": "is destructive: pass --confirm|Code: E_(CONFIRM_REQUIRED|INSTANCE_CHANGED)|Developer approval is required", "flags": ["--confirm", "--force", "--yes"] }
     ],
     "env": [],
-    "setup": "npm install -g @snutils/snu. Sign in to the instance as the same user as SNB_USER in the browser where the SN Utils extension runs, start the bridge with snu serve --detach, and check snu context shows the instance as active."
+    "lane_env": {},
+    "setup": "npm install -g @snutils/snu. Sign in to the instance as the same user as SNB_USER in the browser where the SN Utils extension runs, start the bridge with snu serve --detach, and check snu context shows the instance as active. For v2 snu reads no credentials from the environment, since its only session is the browser tab's: start the snu run before any other, so it holds lane 1, then in that tab impersonate snb_lane1 and run /token, and check snu auth status names the instance. Its lane_env is empty for that reason."
 }
