@@ -225,10 +225,12 @@ test('an attempt starts on the lane\'s own set, put back through the picker, and
     const { mock, sn, lane } = await strandedLane()
     const root = mkdtempSync(join(tmpdir(), 'snbench-lane-reset-'))
     try {
-        let seen
-        const rec = await runTask(sn, probe(async (lsn, c) => { seen = await pickedSet(c.lane.sn) }), { track: 'oracle', root, lane })
+        mock.store.insert('sys_update_xml', { update_set: lane.set, name: 'sys_security_acl_from_last_week', payload: '<x/>' })
+        let seen, captured
+        const rec = await runTask(sn, probe(async (lsn, c) => { seen = await pickedSet(c.lane.sn); captured = await sn.query('sys_update_xml', `update_set=${lane.set}`) }), { track: 'oracle', root, lane })
         assert.equal(rec.score, 1, JSON.stringify(rec))
         assert.equal(seen.sys_id, lane.set)
+        assert.deepEqual(captured, [], 'what earlier attempts captured in the lane set is gone before the attempt starts')
         for (const name of ['sys_update_set', 'updateSetForScopeglobal']) assert.equal((await sn.one('sys_user_preference', `user=${lane.user}^name=${name}`)).value, lane.set, name)
         const other = await sn.create('sys_update_set', { name: 'snbelsewhere', application: 'global', state: 'in progress' })
         let solved = false
