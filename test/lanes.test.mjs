@@ -329,6 +329,7 @@ test('the CLI makes lanes, runs v2 in several at once, and refuses what lanes ca
     const mock = await startMock({ port: 0 })
     const cwd = mkdtempSync(join(tmpdir(), 'snbench-lanes-cli-'))
     const e = { ...process.env, SNB_INSTANCE: mock.url, SNB_USER: 'admin', SNB_PASSWORD: 'pw' }
+    const noLane = new URL('../adapters/snb-test-nolane', import.meta.url).pathname
     try {
         await admin(mock.url).create('sys_user_role', { name: 'admin' })
         await assert.rejects(exec(process.execPath, [bin, 'run', '--task-set', 'v2', '--track', 'oracle', '--tasks', 'ticket-scoped-app-fix'], { cwd, env: e }), /snbench lanes --count 3/)
@@ -344,10 +345,15 @@ test('the CLI makes lanes, runs v2 in several at once, and refuses what lanes ca
         await assert.rejects(exec(process.execPath, [bin, 'run', '--task-set', 'v1', '--track', 'oracle', '--tasks', 'audit-history', '--lanes', '2'], { cwd, env: e }), /--lanes is for the v2 task set/)
         await assert.rejects(exec(process.execPath, [bin, 'run', '--task-set', 'v2', '--track', 'oracle', '--jobs', '2', '--lanes', '2'], { cwd, env: e }), /give --lanes or --jobs, not both/)
         await assert.rejects(exec(process.execPath, [bin, 'run', '--task-set', 'v2', '--track', 'oracle', '--jobs', '0'], { cwd, env: e }), /--jobs is a positive whole number/)
-        await assert.rejects(exec(process.execPath, [bin, 'run', '--task-set', 'v2', '--adapter', 'snu', '--tasks', 'ticket-scoped-app-fix'], { cwd, env: e }), /lane_env/)
+        // An adapter that signs in only from its own stored profile, with no lane_env and no SNB_USER or SNB_PASSWORD in env.
+        mkdirSync(noLane, { recursive: true })
+        writeFileSync(join(noLane, 'adapter.json'), JSON.stringify({ name: 'snb-test-nolane', tool: 'none', allowed_tools: ['Read'], env: [] }))
+        writeFileSync(join(noLane, 'GUIDE.md'), 'none\n')
+        await assert.rejects(exec(process.execPath, [bin, 'run', '--task-set', 'v2', '--adapter', 'snb-test-nolane', '--tasks', 'ticket-scoped-app-fix'], { cwd, env: e }), /lane_env/)
     } finally {
         mock.close()
         rmSync(cwd, { recursive: true, force: true })
+        rmSync(noLane, { recursive: true, force: true })
     }
 })
 

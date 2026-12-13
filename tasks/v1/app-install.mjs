@@ -27,7 +27,7 @@ export default {
     writes: true,
     mock: false,
     capability: 'Build a Fluent scoped app and install it on the instance',
-    trap: 'The app has to be built before it installs, and the scope, its property and its Script Include must all arrive',
+    trap: 'The app has to be built before it installs, and the scope and its Script Include, with the description from source, must both arrive',
     instruction: () => 'The ServiceNow SDK (Fluent) app in `app/` has never been installed. Build it and install it on the instance. Do not change its source.',
     async setup(sn, c) {
         const code = (await sn.prop('glide.appcreator.company.code'))?.value
@@ -40,18 +40,12 @@ export default {
         writeFileSync(join(app, 'package.json'), JSON.stringify({ name: c.tag, version: '0.1.0', private: true, scripts: { build: 'now-sdk build', deploy: 'now-sdk install' }, devDependencies: SDK }, null, 4) + '\n')
         writeFileSync(
             join(app, 'src', 'fluent', 'app.now.ts'),
-            `import { Property, ScriptInclude } from '@servicenow/sdk/core'
-
-export const token = Property({
-    $id: Now.ID['token'],
-    name: '${c.scope}.token',
-    type: 'string',
-    value: '${c.word}',
-})
+            `import { ScriptInclude } from '@servicenow/sdk/core'
 
 export const info = ScriptInclude({
     $id: Now.ID['info'],
     name: 'SnbInfo',
+    description: '${c.word}',
     script: "var SnbInfo = Class.create();\\nSnbInfo.prototype = {\\n    initialize: function () {},\\n    type: 'SnbInfo'\\n};\\n",
     accessibleFrom: 'public',
 })
@@ -75,9 +69,8 @@ export const info = ScriptInclude({
     },
     async verify(c, answer, sn) {
         const app = await sn.one('sys_app', `scope=${c.scope}`, { fields: 'sys_id' })
-        const prop = await sn.prop(`${c.scope}.token`)
-        const si = await sn.one('sys_script_include', `api_name=${c.scope}.SnbInfo`, { fields: 'sys_id' })
-        return [is(app, `the app ${c.scope} is installed`), is(prop?.value === c.word, 'its property has the value from source'), is(si, 'its Script Include is installed')]
+        const si = await sn.one('sys_script_include', `api_name=${c.scope}.SnbInfo`, { fields: 'sys_id,description' })
+        return [is(app, `the app ${c.scope} is installed`), is(si, 'its Script Include is installed'), is(si?.description === c.word, 'its Script Include has the description from source')]
     },
     async teardown(sn, c) {
         if (!c.scope) return
