@@ -23,7 +23,8 @@
         { "kind": "preview", "refusal": "\"dry_run\":\\s*true", "flags": ["--yes"] }
     ],
     "env": [
-        "JSN_ALLOW_PLAINTEXT_CREDENTIAL_STORAGE"
+        "JSN_ALLOW_PLAINTEXT_CREDENTIAL_STORAGE",
+        "JSN_PROFILE"
     ],
     "lane_sessions": ["jsn/servicenow/sessions"],
     "lane_env": {"SN_USERNAME": "{SNB_USER}", "SN_PASSWORD": "{SNB_PASSWORD}", "JSN_NO_SESSION_CACHE": "1", "SNB_LANE_DIR": "{LANE_DIR}", "SNB_LANE_INSTANCE": "{SNB_INSTANCE}"},
