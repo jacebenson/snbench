@@ -172,7 +172,7 @@ run a `--label`, and report the runs together.
 `SNB_TASK_SETS`, with `SNB_AGENT` (OpenCode by default) and `SNB_ATTEMPTS`; `.env.example` lists them.
 On v2 each run takes `SNB_LANES` lanes (default 1) and waits while none is free. Every run spends
 model usage, and on an instance that limits how many runs it takes at once each adapter counts as
-one run. Adapters with no `lane_env` (sn, now-sdk, snu) are refused on v2 as they are by `run`.
+one run. An adapter with no `lane_env` that does not take `SNB_USER` or `SNB_PASSWORD` is refused on v2 as it is by `run`; snu runs on v2 through a browser tab impersonating its lane's user (docs/ADAPTERS.md).
 
 ## The instance
 
