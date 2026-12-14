@@ -39,13 +39,12 @@ test('locks are taken all or none, and a held lock is not taken twice', () => {
     both()
 })
 
-test('a lock whose holder has died comes free at the next look; a live holder keeps it', () => {
+test('a lock whose holder has died is taken at the first look; a live holder keeps it', () => {
     const [dead, live] = [`t-${rand()}`, `t-${rand()}`]
     for (const [name, pid] of [[dead, 999999], [live, process.pid]]) {
         mkdirSync(join(tmpdir(), `snbench-${name}.lock`))
         writeFileSync(join(tmpdir(), `snbench-${name}.lock`, 'pid'), String(pid))
     }
-    assert.equal(tryLocks([dead]), null, 'the look frees it; the next one takes it')
     const release = tryLocks([dead])
     assert.ok(release)
     release()
@@ -79,24 +78,22 @@ test('a lane is held by one process; a dead holder\'s lane comes free', async ()
     }
 })
 
-test('a run that took a dead holder\'s lane gives it up when a slower run removes its lock and takes it', async () => {
-    const user_name = `snb_lane${rand()}`
-    const dir = join(tmpdir(), `snbench-lane-lanes.invalid-${user_name}.lock`)
-    mkdirSync(dir)
-    writeFileSync(join(dir, 'pid'), '999999')
+test('runs racing for a dead holder\'s lane: exactly one takes it, every time', async () => {
     const lanes = new URL('../lib/lanes.mjs', import.meta.url).href
-    const script = `import { holdLane } from '${lanes}'; console.log(holdLane({ user_name: '${user_name}', sn: { instance: 'http://lanes.invalid' } }))`
-    try {
-        const first = exec(process.execPath, ['--input-type=module', '-e', script], { env: { ...process.env, SNB_LANE_SETTLE_MS: '1500' } })
-        // The slower run: it saw the same dead holder, so it removes whatever lock is there and writes its own.
-        for (let i = 0; i < 100 && !(existsSync(join(dir, 'pid')) && readFileSync(join(dir, 'pid'), 'utf8') !== '999999'); i++) await new Promise((r) => setTimeout(r, 10))
-        rmSync(dir, { recursive: true, force: true })
+    for (let round = 0; round < 8; round++) {
+        const user_name = `snb_lane${rand()}`
+        const dir = join(tmpdir(), `snbench-lane-lanes.invalid-${user_name}.lock`)
         mkdirSync(dir)
-        writeFileSync(join(dir, 'pid'), String(process.pid))
-        assert.equal((await first).stdout.trim(), 'false')
-        assert.equal(readFileSync(join(dir, 'pid'), 'utf8'), String(process.pid))
-    } finally {
-        rmSync(dir, { recursive: true, force: true })
+        writeFileSync(join(dir, 'pid'), '999999')
+        // Each run waits for the same instant, then takes the lane and keeps it until the others have answered.
+        const at = Date.now() + 400
+        const script = `import { holdLane } from '${lanes}'; while (Date.now() < ${at}); console.log(holdLane({ user_name: '${user_name}', sn: { instance: 'http://lanes.invalid' } })); await new Promise((r) => setTimeout(r, 600))`
+        try {
+            const answers = await Promise.all(Array.from({ length: 6 }, () => exec(process.execPath, ['--input-type=module', '-e', script])))
+            assert.equal(answers.filter((a) => a.stdout.trim() === 'true').length, 1, `round ${round}`)
+        } finally {
+            rmSync(dir, { recursive: true, force: true })
+        }
     }
 })
 
