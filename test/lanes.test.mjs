@@ -393,3 +393,14 @@ test('the v2 report totals checks by capability, worst first, and refuses mixed 
     assert.match(two, /run 1: 2\./)
     assert.throws(() => ticketReport([run('required-optional-v2', a), run(undefined, a)]), /grading versions/)
 })
+
+test('a server-side insert an aborting rule refuses is tried again, and fails after three refusals', async () => {
+    const sn = client('http://insert.invalid', 'Basic x')
+    let calls = 0
+    sn.exec = async () => (++calls < 3 ? 'null' : 'abc123')
+    sn.get = async (table, id) => ({ table, sys_id: id })
+    assert.deepEqual(await sn.insert('sys_update_xml', { name: 'x' }, { retryMs: 1 }), { table: 'sys_update_xml', sys_id: 'abc123' })
+    assert.equal(calls, 3)
+    sn.exec = async () => ''
+    await assert.rejects(sn.insert('sys_update_xml', { name: 'x' }, { retryMs: 1 }), /made no record/)
+})
