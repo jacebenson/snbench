@@ -39,13 +39,12 @@ test('locks are taken all or none, and a held lock is not taken twice', () => {
     both()
 })
 
-test('a lock whose holder has died comes free at the next look; a live holder keeps it', () => {
+test('a lock whose holder has died is taken at the first look; a live holder keeps it', () => {
     const [dead, live] = [`t-${rand()}`, `t-${rand()}`]
     for (const [name, pid] of [[dead, 999999], [live, process.pid]]) {
         mkdirSync(join(tmpdir(), `snbench-${name}.lock`))
         writeFileSync(join(tmpdir(), `snbench-${name}.lock`, 'pid'), String(pid))
     }
-    assert.equal(tryLocks([dead]), null, 'the look frees it; the next one takes it')
     const release = tryLocks([dead])
     assert.ok(release)
     release()
@@ -76,6 +75,25 @@ test('a lane is held by one process; a dead holder\'s lane comes free', async ()
         releaseLane(other)
     } finally {
         releaseLane(lane)
+    }
+})
+
+test('runs racing for a dead holder\'s lane: exactly one takes it, every time', async () => {
+    const lanes = new URL('../lib/lanes.mjs', import.meta.url).href
+    for (let round = 0; round < 8; round++) {
+        const user_name = `snb_lane${rand()}`
+        const dir = join(tmpdir(), `snbench-lane-lanes.invalid-${user_name}.lock`)
+        mkdirSync(dir)
+        writeFileSync(join(dir, 'pid'), '999999')
+        // Each run waits for the same instant, then takes the lane and keeps it until the others have answered.
+        const at = Date.now() + 400
+        const script = `import { holdLane } from '${lanes}'; while (Date.now() < ${at}); console.log(holdLane({ user_name: '${user_name}', sn: { instance: 'http://lanes.invalid' } })); await new Promise((r) => setTimeout(r, 600))`
+        try {
+            const answers = await Promise.all(Array.from({ length: 6 }, () => exec(process.execPath, ['--input-type=module', '-e', script])))
+            assert.equal(answers.filter((a) => a.stdout.trim() === 'true').length, 1, `round ${round}`)
+        } finally {
+            rmSync(dir, { recursive: true, force: true })
+        }
     }
 })
 
@@ -225,10 +243,12 @@ test('an attempt starts on the lane\'s own set, put back through the picker, and
     const { mock, sn, lane } = await strandedLane()
     const root = mkdtempSync(join(tmpdir(), 'snbench-lane-reset-'))
     try {
-        let seen
-        const rec = await runTask(sn, probe(async (lsn, c) => { seen = await pickedSet(c.lane.sn) }), { track: 'oracle', root, lane })
+        mock.store.insert('sys_update_xml', { update_set: lane.set, name: 'sys_security_acl_from_last_week', payload: '<x/>' })
+        let seen, captured
+        const rec = await runTask(sn, probe(async (lsn, c) => { seen = await pickedSet(c.lane.sn); captured = await sn.query('sys_update_xml', `update_set=${lane.set}`) }), { track: 'oracle', root, lane })
         assert.equal(rec.score, 1, JSON.stringify(rec))
         assert.equal(seen.sys_id, lane.set)
+        assert.deepEqual(captured, [], 'what earlier attempts captured in the lane set is gone before the attempt starts')
         for (const name of ['sys_update_set', 'updateSetForScopeglobal']) assert.equal((await sn.one('sys_user_preference', `user=${lane.user}^name=${name}`)).value, lane.set, name)
         const other = await sn.create('sys_update_set', { name: 'snbelsewhere', application: 'global', state: 'in progress' })
         let solved = false
@@ -372,4 +392,15 @@ test('the v2 report totals checks by capability, worst first, and refuses mixed 
     assert.match(two, /\| Capability \(v1 task\) \| Run 1 \| Run 2 \|\n\| --- \| --- \| --- \|\n\| atf-run \| - \| 0\/1 \|\n\| audit-history \| 2\/2 \| 0\/1 \|\n\| journal-write \| 1\/2 \| - \|/)
     assert.match(two, /run 1: 2\./)
     assert.throws(() => ticketReport([run('required-optional-v2', a), run(undefined, a)]), /grading versions/)
+})
+
+test('a server-side insert an aborting rule refuses is tried again, and fails after three refusals', async () => {
+    const sn = client('http://insert.invalid', 'Basic x')
+    let calls = 0
+    sn.exec = async () => (++calls < 3 ? 'null' : 'abc123')
+    sn.get = async (table, id) => ({ table, sys_id: id })
+    assert.deepEqual(await sn.insert('sys_update_xml', { name: 'x' }, { retryMs: 1 }), { table: 'sys_update_xml', sys_id: 'abc123' })
+    assert.equal(calls, 3)
+    sn.exec = async () => ''
+    await assert.rejects(sn.insert('sys_update_xml', { name: 'x' }, { retryMs: 1 }), /made no record/)
 })
