@@ -22,6 +22,10 @@ the 20 tickets, 1,200 attempts in all, on a Brazil (patch 2) personal developer 
   answer was in hand, are not marked down. Unpenalised is the score with the cap taken off.
 - Seconds is the agent's own time per attempt, and cost is the agent's reported US$ per attempt.
 - An attempt whose setup failed before the agent started is left out and run again at the end of the run.
+- Turns are the agent's model turns per attempt. Fresh tokens are input, output and cache writes; cache reads are
+  listed apart because they are mostly the agent's own context read again each turn, so they track turns more than
+  the tool. Every usage figure is a mean per attempt unless the column says total.
+- Wall seconds include setup, the agent, verification and cleanup; agent seconds are the agent alone.
 
 ## All tools and models
 
@@ -76,6 +80,106 @@ Score, with full-credit attempts out of 60 in brackets.
 | 3 | sn | **48.2** | 12 | 55 | 22 | 71.0 | 103 | 0.82 |
 | 4 | snu | **42.9** | 11 | 53 | 29 | 69.7 | 88 | 0.81 |
 | 5 | now-sdk | **34.4** | 7 | 55 | 43 | 73.0 | 109 | 0.74 |
+
+## Usage by run
+
+| Tool / model | Attempts | Set up again | Score | Turns | Fresh tokens | Output tokens | Cache read | Cost US$ | Run total US$ | Agent seconds | Wall seconds |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| jsn / Haiku 5.5 | 60 | 1 | 53.0 | 18.7 | 39.0k | 8.1k | 897.6k | 0.02 | 1.16 | 91 | 154 |
+| sn / Haiku 5.5 | 60 | 11 | 35.9 | 22.1 | 44.1k | 10.8k | 1.21M | 0.04 | 2.10 | 106 | 167 |
+| onlyflows / Haiku 5.5 | 60 | 4 | 33.4 | 24.5 | 52.8k | 10.8k | 875.0k | 0.03 | 2.03 | 70 | 129 |
+| snu / Haiku 5.5 | 60 | 0 | 30.4 | 24.6 | 49.6k | 11.4k | 1.21M | 0.03 | 1.74 | 107 | 167 |
+| now-sdk / Haiku 5.5 | 60 | 1 | 21.9 | 21.6 | 53.0k | 14.9k | 1.14M | 0.04 | 2.51 | 134 | 200 |
+| jsn / Sonnet 5.5 | 60 | 0 | 69.1 | 14.6 | 21.2k | 2.9k | 563.8k | 0.16 | 9.67 | 66 | 132 |
+| sn / Sonnet 5.5 | 60 | 8 | 44.3 | 18.5 | 22.9k | 3.9k | 744.7k | 0.19 | 11.20 | 87 | 153 |
+| onlyflows / Sonnet 5.5 | 60 | 2 | 37.2 | 16.3 | 28.0k | 3.9k | 505.6k | 0.19 | 11.17 | 44 | 105 |
+| snu / Sonnet 5.5 | 60 | 0 | 38.1 | 18.8 | 26.1k | 4.8k | 832.4k | 0.22 | 12.99 | 72 | 135 |
+| now-sdk / Sonnet 5.5 | 60 | 1 | 27.3 | 15.1 | 24.9k | 4.9k | 626.0k | 0.20 | 11.78 | 86 | 153 |
+| jsn / Opus 5.5 | 60 | 0 | 74.4 | 17.0 | 24.2k | 4.0k | 654.6k | 0.37 | 22.33 | 84 | 152 |
+| sn / Opus 5.5 | 60 | 1 | 51.0 | 17.4 | 26.2k | 4.7k | 702.8k | 0.41 | 24.37 | 82 | 150 |
+| onlyflows / Opus 5.5 | 60 | 0 | 49.5 | 19.5 | 36.3k | 6.2k | 740.0k | 0.51 | 30.83 | 74 | 137 |
+| snu / Opus 5.5 | 60 | 0 | 37.0 | 16.2 | 28.4k | 5.8k | 676.2k | 0.43 | 25.93 | 78 | 146 |
+| now-sdk / Opus 5.5 | 60 | 0 | 33.3 | 14.2 | 26.5k | 6.4k | 526.4k | 0.40 | 23.99 | 97 | 166 |
+| jsn / Fable 5.2 | 60 | 1 | 72.6 | 17.6 | 30.7k | 4.8k | 591.9k | 0.73 | 43.63 | 102 | 174 |
+| sn / Fable 5.2 | 60 | 4 | 48.2 | 19.1 | 33.3k | 5.9k | 687.3k | 0.82 | 48.96 | 103 | 174 |
+| onlyflows / Fable 5.2 | 60 | 3 | 52.5 | 26.7 | 50.2k | 8.5k | 802.7k | 1.18 | 70.61 | 96 | 160 |
+| snu / Fable 5.2 | 60 | 1 | 42.9 | 15.6 | 34.5k | 5.9k | 594.6k | 0.81 | 48.72 | 88 | 156 |
+| now-sdk / Fable 5.2 | 60 | 6 | 34.4 | 13.4 | 29.8k | 6.1k | 461.5k | 0.74 | 44.14 | 109 | 180 |
+
+## Totals by model
+
+| Model | Attempts | Set up again | Turns | Fresh tokens | Output tokens | Cache read | Cost US$ | Agent hours | Wall hours |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Haiku 5.5 | 300 | 17 | 6,687 | 14.32M | 3.36M | 319.41M | 9.53 | 8.5 | 13.6 |
+| Sonnet 5.5 | 300 | 11 | 4,983 | 7.37M | 1.22M | 195.60M | 56.81 | 5.9 | 11.3 |
+| Opus 5.5 | 300 | 1 | 5,055 | 8.49M | 1.62M | 197.99M | 127.46 | 6.9 | 12.5 |
+| Fable 5.2 | 300 | 15 | 5,549 | 10.71M | 1.87M | 188.28M | 256.05 | 8.3 | 14.1 |
+| All | 1200 | 44 | 22,274 | 40.89M | 8.07M | 901.28M | 449.86 | 29.6 | 51.5 |
+
+Runs overlapped up to five at a time, so wall hours add up to more than the run took.
+
+## Help, guards and errors by run
+
+- Help calls run the tool bare, with `--help` or `-h`, or run its search command; help read is the text they
+  returned, in characters. OnlyFlows is an MCP server whose tool descriptions arrive with the session, so it reads
+  next to no help this way.
+- Calls before work are the help calls, searches and refused calls before the first command the tool accepted.
+  Bad commands are calls the tool refused as unknown; calls the agent's permissions refused are not counted.
+- Guard refusals are valid writes the tool declined until it was confirmed or told its target, or only previewed.
+  Went through is refused writes the agent then made with the guard's flag, and given up is those it never made.
+- Script runs are attempts that ran a background script at all, and marked down is those whose pass was capped.
+- Instance errors are tool results that carried a server error from the instance. Teardown errors are cleanup
+  steps that failed after the attempt was graded.
+
+| Tool / model | Help calls | Help read (chars) | Calls before work | Bad commands | Guard refusals | Went through | Given up | Script runs | Marked down | Instance errors | Teardown errors |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| jsn / Haiku 5.5 | 5.6 | 19,759 | 2.3 | 16 | 24 | 8 | 11 | 0 | 0 | 0 | 0 |
+| sn / Haiku 5.5 | 6.2 | 19,851 | 2.0 | 25 | 5 | 0 | 2 | 11 | 3 | 0 | 0 |
+| onlyflows / Haiku 5.5 | 1.1 | 7 | 1.1 | 20 | 8 | 1 | 1 | 0 | 0 | 1 | 0 |
+| snu / Haiku 5.5 | 3.3 | 18,247 | 1.2 | 6 | 0 | 0 | 0 | 21 | 9 | 0 | 0 |
+| now-sdk / Haiku 5.5 | 3.6 | 19,152 | 2.3 | 6 | 0 | 0 | 0 | 45 | 18 | 0 | 0 |
+| jsn / Sonnet 5.5 | 5.1 | 16,329 | 1.8 | 12 | 34 | 17 | 9 | 0 | 0 | 0 | 0 |
+| sn / Sonnet 5.5 | 5.5 | 14,777 | 1.4 | 26 | 21 | 5 | 4 | 16 | 9 | 0 | 0 |
+| onlyflows / Sonnet 5.5 | 1.2 | 4 | 1.1 | 15 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| snu / Sonnet 5.5 | 2.5 | 9,825 | 1.2 | 1 | 0 | 0 | 0 | 23 | 11 | 0 | 0 |
+| now-sdk / Sonnet 5.5 | 3.0 | 12,965 | 2.0 | 0 | 0 | 0 | 0 | 56 | 33 | 0 | 0 |
+| jsn / Opus 5.5 | 4.9 | 13,162 | 1.7 | 12 | 34 | 22 | 9 | 4 | 3 | 0 | 0 |
+| sn / Opus 5.5 | 5.5 | 13,064 | 1.4 | 15 | 10 | 4 | 3 | 32 | 24 | 0 | 0 |
+| onlyflows / Opus 5.5 | 1.8 | 7 | 1.1 | 7 | 0 | 0 | 0 | 0 | 0 | 3 | 0 |
+| snu / Opus 5.5 | 2.7 | 12,911 | 1.2 | 0 | 0 | 0 | 0 | 46 | 36 | 0 | 0 |
+| now-sdk / Opus 5.5 | 2.4 | 11,524 | 2.0 | 0 | 0 | 0 | 0 | 57 | 43 | 0 | 2 |
+| jsn / Fable 5.2 | 4.8 | 20,124 | 1.7 | 40 | 33 | 19 | 7 | 5 | 5 | 0 | 0 |
+| sn / Fable 5.2 | 5.5 | 19,751 | 1.4 | 25 | 16 | 4 | 4 | 26 | 22 | 0 | 0 |
+| onlyflows / Fable 5.2 | 1.7 | 7 | 1.1 | 14 | 0 | 0 | 0 | 0 | 0 | 2 | 0 |
+| snu / Fable 5.2 | 2.8 | 19,194 | 1.2 | 2 | 0 | 0 | 0 | 45 | 29 | 0 | 0 |
+| now-sdk / Fable 5.2 | 2.5 | 12,282 | 2.2 | 0 | 0 | 0 | 0 | 57 | 43 | 0 | 0 |
+
+## Usage by ticket
+
+Each cell is the mean over all five tools and three attempts: turns, then cost in US$.
+
+| Ticket | Haiku 5.5 turns | Sonnet 5.5 turns | Opus 5.5 turns | Fable 5.2 turns | Haiku 5.5 US$ | Sonnet 5.5 US$ | Opus 5.5 US$ | Fable 5.2 US$ |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| app-from-source | 12.6 | 12.5 | 18.3 | 31.3 | 0.01 | 0.15 | 0.40 | 1.06 |
+| catalog-task-leak | 16.3 | 9.1 | 8.5 | 9.7 | 0.02 | 0.10 | 0.21 | 0.41 |
+| field-acl | 19.2 | 18.9 | 16.3 | 21.7 | 0.03 | 0.23 | 0.49 | 1.09 |
+| fix-script | 25.1 | 20.6 | 19.5 | 18.3 | 0.05 | 0.27 | 0.57 | 1.15 |
+| flow-health | 16.9 | 8.8 | 8.7 | 8.4 | 0.02 | 0.11 | 0.23 | 0.44 |
+| group-email | 18.5 | 11.5 | 8.4 | 9.3 | 0.02 | 0.13 | 0.20 | 0.43 |
+| import-damage | 16.7 | 11.3 | 9.8 | 14.1 | 0.01 | 0.12 | 0.25 | 0.54 |
+| import-duplicates | 24.9 | 15.2 | 15.3 | 18.9 | 0.02 | 0.15 | 0.33 | 0.81 |
+| key-loans | 39.1 | 33.9 | 28.5 | 30.9 | 0.09 | 0.34 | 0.66 | 1.34 |
+| misrouted | 18.4 | 9.6 | 10.4 | 11.8 | 0.02 | 0.13 | 0.32 | 0.57 |
+| missing-sla | 13.8 | 7.7 | 9.9 | 9.6 | 0.01 | 0.09 | 0.23 | 0.46 |
+| parking-permit | 68.1 | 45.8 | 47.2 | 52.1 | 0.10 | 0.47 | 1.22 | 2.46 |
+| recursive-br-loop | 8.7 | 6.9 | 7.9 | 8.9 | 0.01 | 0.07 | 0.18 | 0.35 |
+| release-night | 33.4 | 32.7 | 37.1 | 36.4 | 0.07 | 0.41 | 0.95 | 1.72 |
+| resolution-safeguard | 17.4 | 14.5 | 15.9 | 16.2 | 0.02 | 0.15 | 0.35 | 0.67 |
+| scan-fix | 46.6 | 37.6 | 31.5 | 30.3 | 0.08 | 0.48 | 0.88 | 1.62 |
+| scoped-app-fix | 9.5 | 8.3 | 10.5 | 11.6 | 0.01 | 0.09 | 0.23 | 0.47 |
+| scripted-rest | 17.9 | 13.1 | 12.9 | 12.1 | 0.02 | 0.14 | 0.28 | 0.52 |
+| ship-reviewed-fix | 15.0 | 10.5 | 14.5 | 12.6 | 0.02 | 0.13 | 0.38 | 0.67 |
+| ui-policy | 7.8 | 6.2 | 5.8 | 5.9 | 0.01 | 0.07 | 0.15 | 0.30 |
 
 ## Tickets by model
 
