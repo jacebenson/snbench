@@ -79,6 +79,27 @@ test('a lane is held by one process; a dead holder\'s lane comes free', async ()
     }
 })
 
+test('a run that took a dead holder\'s lane gives it up when a slower run removes its lock and takes it', async () => {
+    const user_name = `snb_lane${rand()}`
+    const dir = join(tmpdir(), `snbench-lane-lanes.invalid-${user_name}.lock`)
+    mkdirSync(dir)
+    writeFileSync(join(dir, 'pid'), '999999')
+    const lanes = new URL('../lib/lanes.mjs', import.meta.url).href
+    const script = `import { holdLane } from '${lanes}'; console.log(holdLane({ user_name: '${user_name}', sn: { instance: 'http://lanes.invalid' } }))`
+    try {
+        const first = exec(process.execPath, ['--input-type=module', '-e', script], { env: { ...process.env, SNB_LANE_SETTLE_MS: '1500' } })
+        // The slower run: it saw the same dead holder, so it removes whatever lock is there and writes its own.
+        for (let i = 0; i < 100 && !(existsSync(join(dir, 'pid')) && readFileSync(join(dir, 'pid'), 'utf8') !== '999999'); i++) await new Promise((r) => setTimeout(r, 10))
+        rmSync(dir, { recursive: true, force: true })
+        mkdirSync(dir)
+        writeFileSync(join(dir, 'pid'), String(process.pid))
+        assert.equal((await first).stdout.trim(), 'false')
+        assert.equal(readFileSync(join(dir, 'pid'), 'utf8'), String(process.pid))
+    } finally {
+        rmSync(dir, { recursive: true, force: true })
+    }
+})
+
 test('lanes waits only on locks: deploys in two lanes never overlap, and a lane runs free work meanwhile', async () => {
     const deploy = `deploy-${rand()}`
     const spans = []
