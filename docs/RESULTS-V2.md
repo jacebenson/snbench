@@ -118,6 +118,54 @@ Score, with full-credit attempts out of 60 in brackets.
 
 Runs overlapped up to five at a time, so wall hours add up to more than the run took.
 
+## Totals by model and tool
+
+Each row is summed over that run's 60 attempts, and the last row of each table over the model's 300.
+
+**Haiku 5.5**
+
+| Tool | Attempts | Set up again | Turns | Fresh tokens | Output tokens | Cache read | Cost US$ | Agent hours | Wall hours |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| jsn | 60 | 1 | 1,122 | 2.34M | 0.49M | 53.86M | 1.16 | 1.51 | 2.57 |
+| sn | 60 | 11 | 1,326 | 2.65M | 0.65M | 72.55M | 2.10 | 1.76 | 2.79 |
+| onlyflows | 60 | 4 | 1,468 | 3.17M | 0.65M | 52.50M | 2.03 | 1.17 | 2.16 |
+| snu | 60 | 0 | 1,474 | 2.98M | 0.68M | 72.31M | 1.74 | 1.78 | 2.78 |
+| now-sdk | 60 | 1 | 1,297 | 3.18M | 0.89M | 68.20M | 2.51 | 2.24 | 3.33 |
+| **All tools** | 300 | 17 | 6,687 | 14.32M | 3.36M | 319.41M | 9.53 | 8.45 | 13.62 |
+
+**Sonnet 5.5**
+
+| Tool | Attempts | Set up again | Turns | Fresh tokens | Output tokens | Cache read | Cost US$ | Agent hours | Wall hours |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| jsn | 60 | 0 | 878 | 1.27M | 0.17M | 33.83M | 9.67 | 1.10 | 2.20 |
+| sn | 60 | 8 | 1,094 | 1.35M | 0.23M | 43.93M | 11.20 | 1.45 | 2.55 |
+| onlyflows | 60 | 2 | 979 | 1.68M | 0.24M | 30.34M | 11.17 | 0.73 | 1.75 |
+| snu | 60 | 0 | 1,129 | 1.57M | 0.29M | 49.94M | 12.99 | 1.20 | 2.25 |
+| now-sdk | 60 | 1 | 903 | 1.49M | 0.30M | 37.56M | 11.78 | 1.43 | 2.55 |
+| **All tools** | 300 | 11 | 4,983 | 7.37M | 1.22M | 195.60M | 56.81 | 5.92 | 11.30 |
+
+**Opus 5.5**
+
+| Tool | Attempts | Set up again | Turns | Fresh tokens | Output tokens | Cache read | Cost US$ | Agent hours | Wall hours |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| jsn | 60 | 0 | 1,018 | 1.45M | 0.24M | 39.28M | 22.33 | 1.40 | 2.53 |
+| sn | 60 | 1 | 1,044 | 1.57M | 0.28M | 42.17M | 24.37 | 1.36 | 2.49 |
+| onlyflows | 60 | 0 | 1,171 | 2.18M | 0.37M | 44.40M | 30.83 | 1.23 | 2.28 |
+| snu | 60 | 0 | 971 | 1.71M | 0.35M | 40.57M | 25.93 | 1.31 | 2.43 |
+| now-sdk | 60 | 0 | 851 | 1.59M | 0.38M | 31.58M | 23.99 | 1.62 | 2.76 |
+| **All tools** | 300 | 1 | 5,055 | 8.49M | 1.62M | 197.99M | 127.46 | 6.92 | 12.49 |
+
+**Fable 5.2**
+
+| Tool | Attempts | Set up again | Turns | Fresh tokens | Output tokens | Cache read | Cost US$ | Agent hours | Wall hours |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| jsn | 60 | 1 | 1,055 | 1.84M | 0.29M | 35.52M | 43.63 | 1.70 | 2.89 |
+| sn | 60 | 4 | 1,147 | 2.00M | 0.36M | 41.24M | 48.96 | 1.72 | 2.90 |
+| onlyflows | 60 | 3 | 1,603 | 3.01M | 0.51M | 48.16M | 70.61 | 1.60 | 2.67 |
+| snu | 60 | 1 | 937 | 2.07M | 0.35M | 35.67M | 48.72 | 1.47 | 2.60 |
+| now-sdk | 60 | 6 | 807 | 1.79M | 0.36M | 27.69M | 44.14 | 1.82 | 3.00 |
+| **All tools** | 300 | 15 | 5,549 | 10.71M | 1.87M | 188.28M | 256.05 | 8.31 | 14.07 |
+
 ## Help, guards and errors by run
 
 - Help calls run the tool bare, with `--help` or `-h`, or run its search command; help read is the text they
