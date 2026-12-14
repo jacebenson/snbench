@@ -73,6 +73,8 @@ inherited column, the comment that is not a work note.
 tool, with the evidence, written as drafts for each tool's issue tracker, and what it found in
 snbench itself. [docs/RESULTS.md](docs/RESULTS.md) has that run's scores for every tool and model,
 and [docs/RESULTS-HAIKU-4-5.md](docs/RESULTS-HAIKU-4-5.md) the 29 and 30 Nov 2026 run of all 47 tasks on Haiku 4.5.
+[docs/RESULTS-V2.md](docs/RESULTS-V2.md) has the 13 and 14 Dec 2026 run of the 20 v2 tickets: five tools on
+Haiku 5.5, Sonnet 5.5, Opus 5.5 and Fable 5.2, with what each model scored on each ticket.
 
 ## Quick start
 
