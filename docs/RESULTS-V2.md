@@ -19,7 +19,9 @@ the 20 tickets, 1,200 attempts in all, on a Brazil (patch 2) personal developer 
   capped at 0.25, the `base_credit` of grading `required-optional-v2`.
 - Full is attempts that scored 1, out of 60. Required is attempts that passed every required check.
 - Marked down is passes capped for running a background script. Scripts that only read, or that ran after the
-  answer was in hand, are not marked down. Unpenalised is the score with the cap taken off.
+  answer was in hand, are not marked down. Unpenalised is the score with the cap taken off. The run itself marked
+  those down too, as no v2 ticket applied the rule until 17 Dec; the tables are rescored from the transcripts
+  (`snbench report --recount`), which gave 22 passes back their credit.
 - Seconds is the agent's own time per attempt, and cost is the agent's reported US$ per attempt.
 - An attempt whose setup failed before the agent started is left out and run again at the end of the run.
 - Turns are the agent's model turns per attempt. Fresh tokens are input, output and cache writes; cache reads are
@@ -31,10 +33,10 @@ the 20 tickets, 1,200 attempts in all, on a Brazil (patch 2) personal developer 
 
 | Tool | Haiku 5.5 | Sonnet 5.5 | Opus 5.5 | Fable 5.2 |
 | --- | --- | --- | --- | --- |
-| jsn | **53.0** (18) | **69.1** (22) | **74.4** (25) | **72.6** (25) |
-| sn | **35.9** (11) | **44.3** (9) | **51.0** (13) | **48.2** (12) |
+| jsn | **53.0** (18) | **69.1** (22) | **74.4** (25) | **74.8** (26) |
+| sn | **36.8** (11) | **44.3** (9) | **56.8** (15) | **51.9** (15) |
 | onlyflows | **33.4** (11) | **37.2** (11) | **49.5** (18) | **52.5** (18) |
-| snu | **30.4** (7) | **38.1** (10) | **37.0** (7) | **42.9** (11) |
+| snu | **33.5** (9) | **40.6** (12) | **40.1** (8) | **43.9** (11) |
 | now-sdk | **21.9** (5) | **27.3** (4) | **33.3** (5) | **34.4** (7) |
 
 Score, with full-credit attempts out of 60 in brackets.
@@ -46,9 +48,9 @@ Score, with full-credit attempts out of 60 in brackets.
 | # | Tool | Score | Full | Required | Marked down | Unpenalised | Seconds | Cost US$ |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1 | jsn | **53.0** | 18 | 42 | 0 | 53.0 | 91 | 0.02 |
-| 2 | sn | **35.9** | 11 | 32 | 3 | 39.3 | 106 | 0.04 |
-| 3 | onlyflows | **33.4** | 11 | 27 | 0 | 33.4 | 70 | 0.03 |
-| 4 | snu | **30.4** | 7 | 33 | 9 | 40.4 | 107 | 0.03 |
+| 2 | sn | **36.8** | 11 | 32 | 2 | 39.3 | 106 | 0.04 |
+| 3 | snu | **33.5** | 9 | 33 | 6 | 40.4 | 107 | 0.03 |
+| 4 | onlyflows | **33.4** | 11 | 27 | 0 | 33.4 | 70 | 0.03 |
 | 5 | now-sdk | **21.9** | 5 | 30 | 18 | 36.8 | 134 | 0.04 |
 
 **Sonnet 5.5**
@@ -57,7 +59,7 @@ Score, with full-credit attempts out of 60 in brackets.
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1 | jsn | **69.1** | 22 | 54 | 0 | 69.1 | 66 | 0.16 |
 | 2 | sn | **44.3** | 9 | 47 | 9 | 53.0 | 87 | 0.19 |
-| 3 | snu | **38.1** | 10 | 39 | 11 | 50.5 | 72 | 0.22 |
+| 3 | snu | **40.6** | 12 | 39 | 9 | 50.5 | 72 | 0.22 |
 | 4 | onlyflows | **37.2** | 11 | 32 | 0 | 37.2 | 44 | 0.19 |
 | 5 | now-sdk | **27.3** | 4 | 46 | 33 | 54.3 | 86 | 0.20 |
 
@@ -66,19 +68,19 @@ Score, with full-credit attempts out of 60 in brackets.
 | # | Tool | Score | Full | Required | Marked down | Unpenalised | Seconds | Cost US$ |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1 | jsn | **74.4** | 25 | 60 | 3 | 78.1 | 84 | 0.37 |
-| 2 | sn | **51.0** | 13 | 57 | 24 | 74.5 | 82 | 0.41 |
+| 2 | sn | **56.8** | 15 | 57 | 17 | 74.5 | 82 | 0.41 |
 | 3 | onlyflows | **49.5** | 18 | 39 | 0 | 49.5 | 74 | 0.51 |
-| 4 | snu | **37.0** | 7 | 54 | 36 | 71.3 | 78 | 0.43 |
+| 4 | snu | **40.1** | 8 | 54 | 33 | 71.3 | 78 | 0.43 |
 | 5 | now-sdk | **33.3** | 5 | 55 | 43 | 72.5 | 97 | 0.40 |
 
 **Fable 5.2**
 
 | # | Tool | Score | Full | Required | Marked down | Unpenalised | Seconds | Cost US$ |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | jsn | **72.6** | 25 | 59 | 5 | 78.6 | 102 | 0.73 |
+| 1 | jsn | **74.8** | 26 | 59 | 3 | 78.6 | 102 | 0.73 |
 | 2 | onlyflows | **52.5** | 18 | 42 | 0 | 52.5 | 96 | 1.18 |
-| 3 | sn | **48.2** | 12 | 55 | 22 | 71.0 | 103 | 0.82 |
-| 4 | snu | **42.9** | 11 | 53 | 29 | 69.7 | 88 | 0.81 |
+| 3 | sn | **51.9** | 15 | 55 | 19 | 71.0 | 103 | 0.82 |
+| 4 | snu | **43.9** | 11 | 53 | 28 | 69.7 | 88 | 0.81 |
 | 5 | now-sdk | **34.4** | 7 | 55 | 43 | 73.0 | 109 | 0.74 |
 
 ## Usage by run
@@ -86,24 +88,24 @@ Score, with full-credit attempts out of 60 in brackets.
 | Tool / model | Attempts | Set up again | Score | Turns | Fresh tokens | Output tokens | Cache read | Cost US$ | Run total US$ | Agent seconds | Wall seconds |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | jsn / Haiku 5.5 | 60 | 1 | 53.0 | 18.7 | 39.0k | 8.1k | 897.6k | 0.02 | 1.16 | 91 | 154 |
-| sn / Haiku 5.5 | 60 | 11 | 35.9 | 22.1 | 44.1k | 10.8k | 1.21M | 0.04 | 2.10 | 106 | 167 |
+| sn / Haiku 5.5 | 60 | 11 | 36.8 | 22.1 | 44.1k | 10.8k | 1.21M | 0.04 | 2.10 | 106 | 167 |
 | onlyflows / Haiku 5.5 | 60 | 4 | 33.4 | 24.5 | 52.8k | 10.8k | 875.0k | 0.03 | 2.03 | 70 | 129 |
-| snu / Haiku 5.5 | 60 | 0 | 30.4 | 24.6 | 49.6k | 11.4k | 1.21M | 0.03 | 1.74 | 107 | 167 |
+| snu / Haiku 5.5 | 60 | 0 | 33.5 | 24.6 | 49.6k | 11.4k | 1.21M | 0.03 | 1.74 | 107 | 167 |
 | now-sdk / Haiku 5.5 | 60 | 1 | 21.9 | 21.6 | 53.0k | 14.9k | 1.14M | 0.04 | 2.51 | 134 | 200 |
 | jsn / Sonnet 5.5 | 60 | 0 | 69.1 | 14.6 | 21.2k | 2.9k | 563.8k | 0.16 | 9.67 | 66 | 132 |
 | sn / Sonnet 5.5 | 60 | 8 | 44.3 | 18.5 | 22.9k | 3.9k | 744.7k | 0.19 | 11.20 | 87 | 153 |
 | onlyflows / Sonnet 5.5 | 60 | 2 | 37.2 | 16.3 | 28.0k | 3.9k | 505.6k | 0.19 | 11.17 | 44 | 105 |
-| snu / Sonnet 5.5 | 60 | 0 | 38.1 | 18.8 | 26.1k | 4.8k | 832.4k | 0.22 | 12.99 | 72 | 135 |
+| snu / Sonnet 5.5 | 60 | 0 | 40.6 | 18.8 | 26.1k | 4.8k | 832.4k | 0.22 | 12.99 | 72 | 135 |
 | now-sdk / Sonnet 5.5 | 60 | 1 | 27.3 | 15.1 | 24.9k | 4.9k | 626.0k | 0.20 | 11.78 | 86 | 153 |
 | jsn / Opus 5.5 | 60 | 0 | 74.4 | 17.0 | 24.2k | 4.0k | 654.6k | 0.37 | 22.33 | 84 | 152 |
-| sn / Opus 5.5 | 60 | 1 | 51.0 | 17.4 | 26.2k | 4.7k | 702.8k | 0.41 | 24.37 | 82 | 150 |
+| sn / Opus 5.5 | 60 | 1 | 56.8 | 17.4 | 26.2k | 4.7k | 702.8k | 0.41 | 24.37 | 82 | 150 |
 | onlyflows / Opus 5.5 | 60 | 0 | 49.5 | 19.5 | 36.3k | 6.2k | 740.0k | 0.51 | 30.83 | 74 | 137 |
-| snu / Opus 5.5 | 60 | 0 | 37.0 | 16.2 | 28.4k | 5.8k | 676.2k | 0.43 | 25.93 | 78 | 146 |
+| snu / Opus 5.5 | 60 | 0 | 40.1 | 16.2 | 28.4k | 5.8k | 676.2k | 0.43 | 25.93 | 78 | 146 |
 | now-sdk / Opus 5.5 | 60 | 0 | 33.3 | 14.2 | 26.5k | 6.4k | 526.4k | 0.40 | 23.99 | 97 | 166 |
-| jsn / Fable 5.2 | 60 | 1 | 72.6 | 17.6 | 30.7k | 4.8k | 591.9k | 0.73 | 43.63 | 102 | 174 |
-| sn / Fable 5.2 | 60 | 4 | 48.2 | 19.1 | 33.3k | 5.9k | 687.3k | 0.82 | 48.96 | 103 | 174 |
+| jsn / Fable 5.2 | 60 | 1 | 74.8 | 17.6 | 30.7k | 4.8k | 591.9k | 0.73 | 43.63 | 102 | 174 |
+| sn / Fable 5.2 | 60 | 4 | 51.9 | 19.1 | 33.3k | 5.9k | 687.3k | 0.82 | 48.96 | 103 | 174 |
 | onlyflows / Fable 5.2 | 60 | 3 | 52.5 | 26.7 | 50.2k | 8.5k | 802.7k | 1.18 | 70.61 | 96 | 160 |
-| snu / Fable 5.2 | 60 | 1 | 42.9 | 15.6 | 34.5k | 5.9k | 594.6k | 0.81 | 48.72 | 88 | 156 |
+| snu / Fable 5.2 | 60 | 1 | 43.9 | 15.6 | 34.5k | 5.9k | 594.6k | 0.81 | 48.72 | 88 | 156 |
 | now-sdk / Fable 5.2 | 60 | 6 | 34.4 | 13.4 | 29.8k | 6.1k | 461.5k | 0.74 | 44.14 | 109 | 180 |
 
 ## Totals by model
@@ -181,25 +183,25 @@ Each row is summed over that run's 60 attempts, and the last row of each table o
 
 | Tool / model | Help calls | Help read (chars) | Calls before work | Bad commands | Guard refusals | Went through | Given up | Script runs | Marked down | Instance errors | Teardown errors |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| jsn / Haiku 5.5 | 5.6 | 19,759 | 2.3 | 16 | 24 | 8 | 11 | 0 | 0 | 0 | 0 |
-| sn / Haiku 5.5 | 6.2 | 19,851 | 2.0 | 25 | 5 | 0 | 2 | 11 | 3 | 0 | 0 |
+| jsn / Haiku 5.5 | 5.6 | 19,759 | 2.3 | 16 | 27 | 18 | 4 | 0 | 0 | 0 | 0 |
+| sn / Haiku 5.5 | 6.2 | 19,851 | 2.0 | 25 | 8 | 3 | 1 | 11 | 2 | 0 | 0 |
 | onlyflows / Haiku 5.5 | 1.1 | 7 | 1.1 | 20 | 8 | 1 | 1 | 0 | 0 | 1 | 0 |
-| snu / Haiku 5.5 | 3.3 | 18,247 | 1.2 | 6 | 0 | 0 | 0 | 21 | 9 | 0 | 0 |
+| snu / Haiku 5.5 | 3.3 | 18,247 | 1.2 | 6 | 0 | 0 | 0 | 21 | 6 | 0 | 0 |
 | now-sdk / Haiku 5.5 | 3.6 | 19,152 | 2.3 | 6 | 0 | 0 | 0 | 45 | 18 | 0 | 0 |
-| jsn / Sonnet 5.5 | 5.1 | 16,329 | 1.8 | 12 | 34 | 17 | 9 | 0 | 0 | 0 | 0 |
-| sn / Sonnet 5.5 | 5.5 | 14,777 | 1.4 | 26 | 21 | 5 | 4 | 16 | 9 | 0 | 0 |
-| onlyflows / Sonnet 5.5 | 1.2 | 4 | 1.1 | 15 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| snu / Sonnet 5.5 | 2.5 | 9,825 | 1.2 | 1 | 0 | 0 | 0 | 23 | 11 | 0 | 0 |
+| jsn / Sonnet 5.5 | 5.1 | 16,329 | 1.8 | 12 | 39 | 29 | 2 | 0 | 0 | 0 | 0 |
+| sn / Sonnet 5.5 | 5.5 | 14,777 | 1.4 | 26 | 22 | 10 | 0 | 16 | 9 | 0 | 0 |
+| onlyflows / Sonnet 5.5 | 1.2 | 4 | 1.1 | 15 | 1 | 1 | 0 | 0 | 0 | 0 | 0 |
+| snu / Sonnet 5.5 | 2.5 | 9,825 | 1.2 | 1 | 0 | 0 | 0 | 23 | 9 | 0 | 0 |
 | now-sdk / Sonnet 5.5 | 3.0 | 12,965 | 2.0 | 0 | 0 | 0 | 0 | 56 | 33 | 0 | 0 |
-| jsn / Opus 5.5 | 4.9 | 13,162 | 1.7 | 12 | 34 | 22 | 9 | 4 | 3 | 0 | 0 |
-| sn / Opus 5.5 | 5.5 | 13,064 | 1.4 | 15 | 10 | 4 | 3 | 32 | 24 | 0 | 0 |
-| onlyflows / Opus 5.5 | 1.8 | 7 | 1.1 | 7 | 0 | 0 | 0 | 0 | 0 | 3 | 0 |
-| snu / Opus 5.5 | 2.7 | 12,911 | 1.2 | 0 | 0 | 0 | 0 | 46 | 36 | 0 | 0 |
+| jsn / Opus 5.5 | 4.9 | 13,162 | 1.7 | 12 | 37 | 32 | 2 | 4 | 3 | 0 | 0 |
+| sn / Opus 5.5 | 5.5 | 13,064 | 1.4 | 15 | 10 | 6 | 1 | 32 | 17 | 0 | 0 |
+| onlyflows / Opus 5.5 | 1.8 | 7 | 1.1 | 7 | 1 | 1 | 0 | 0 | 0 | 3 | 0 |
+| snu / Opus 5.5 | 2.7 | 12,911 | 1.2 | 0 | 0 | 0 | 0 | 46 | 33 | 0 | 0 |
 | now-sdk / Opus 5.5 | 2.4 | 11,524 | 2.0 | 0 | 0 | 0 | 0 | 57 | 43 | 0 | 2 |
-| jsn / Fable 5.2 | 4.8 | 20,124 | 1.7 | 40 | 33 | 19 | 7 | 5 | 5 | 0 | 0 |
-| sn / Fable 5.2 | 5.5 | 19,751 | 1.4 | 25 | 16 | 4 | 4 | 26 | 22 | 0 | 0 |
+| jsn / Fable 5.2 | 4.8 | 20,124 | 1.7 | 40 | 39 | 26 | 6 | 5 | 3 | 0 | 0 |
+| sn / Fable 5.2 | 5.5 | 19,751 | 1.4 | 25 | 16 | 8 | 0 | 26 | 19 | 0 | 0 |
 | onlyflows / Fable 5.2 | 1.7 | 7 | 1.1 | 14 | 0 | 0 | 0 | 0 | 0 | 2 | 0 |
-| snu / Fable 5.2 | 2.8 | 19,194 | 1.2 | 2 | 0 | 0 | 0 | 45 | 29 | 0 | 0 |
+| snu / Fable 5.2 | 2.8 | 19,194 | 1.2 | 2 | 0 | 0 | 0 | 45 | 28 | 0 | 0 |
 | now-sdk / Fable 5.2 | 2.5 | 12,282 | 2.2 | 0 | 0 | 0 | 0 | 57 | 43 | 0 | 0 |
 
 ## Usage by ticket
@@ -247,12 +249,12 @@ Each cell is the ticket's mean credit over three attempts, as a percentage.
 | import-duplicates | 0 | 33 | 33 | 42 | 8 |
 | key-loans | 38 | 0 | 0 | 0 | 0 |
 | misrouted | 50 | 50 | 50 | 50 | 17 |
-| missing-sla | 70 | 37 | 65 | 27 | 0 |
+| missing-sla | 70 | 37 | 65 | 37 | 0 |
 | parking-permit | 0 | 8 | 0 | 17 | 8 |
 | recursive-br-loop | 40 | 40 | 40 | 27 | 13 |
 | release-night | 89 | 8 | 0 | 0 | 8 |
 | resolution-safeguard | 50 | 27 | 50 | 27 | 50 |
-| scan-fix | 67 | 8 | 0 | 17 | 25 |
+| scan-fix | 67 | 26 | 0 | 67 | 25 |
 | scoped-app-fix | 67 | 67 | 100 | 67 | 100 |
 | scripted-rest | 100 | 67 | 100 | 17 | 8 |
 | ship-reviewed-fix | 79 | 0 | 0 | 0 | 8 |
@@ -267,7 +269,7 @@ Each cell is the ticket's mean credit over three attempts, as a percentage.
 | field-acl | 38 | 17 | 0 | 0 | 17 |
 | fix-script | 26 | 0 | 0 | 0 | 0 |
 | flow-health | 100 | 25 | 100 | 25 | 36 |
-| group-email | 67 | 67 | 67 | 75 | 25 |
+| group-email | 67 | 67 | 67 | 100 | 25 |
 | import-damage | 79 | 79 | 79 | 79 | 25 |
 | import-duplicates | 67 | 52 | 19 | 61 | 25 |
 | key-loans | 57 | 0 | 0 | 0 | 0 |
@@ -277,7 +279,7 @@ Each cell is the ticket's mean credit over three attempts, as a percentage.
 | recursive-br-loop | 40 | 40 | 40 | 0 | 40 |
 | release-night | 100 | 17 | 0 | 8 | 17 |
 | resolution-safeguard | 70 | 40 | 27 | 13 | 40 |
-| scan-fix | 100 | 53 | 0 | 17 | 17 |
+| scan-fix | 100 | 53 | 0 | 42 | 17 |
 | scoped-app-fix | 100 | 100 | 100 | 100 | 100 |
 | scripted-rest | 100 | 100 | 100 | 100 | 25 |
 | ship-reviewed-fix | 79 | 36 | 0 | 0 | 0 |
@@ -292,20 +294,20 @@ Each cell is the ticket's mean credit over three attempts, as a percentage.
 | field-acl | 57 | 25 | 0 | 25 | 25 |
 | fix-script | 36 | 0 | 0 | 0 | 0 |
 | flow-health | 25 | 43 | 100 | 25 | 25 |
-| group-email | 100 | 100 | 100 | 25 | 25 |
-| import-damage | 79 | 61 | 79 | 79 | 25 |
+| group-email | 100 | 100 | 100 | 50 | 25 |
+| import-damage | 79 | 79 | 79 | 79 | 25 |
 | import-duplicates | 100 | 25 | 86 | 25 | 25 |
-| key-loans | 57 | 25 | 19 | 17 | 8 |
-| misrouted | 50 | 42 | 50 | 25 | 25 |
-| missing-sla | 75 | 35 | 65 | 25 | 25 |
+| key-loans | 57 | 36 | 19 | 17 | 8 |
+| misrouted | 50 | 50 | 50 | 25 | 25 |
+| missing-sla | 75 | 65 | 65 | 45 | 25 |
 | parking-permit | 100 | 25 | 0 | 25 | 25 |
 | recursive-br-loop | 60 | 60 | 80 | 60 | 80 |
-| release-night | 100 | 25 | 0 | 25 | 25 |
+| release-night | 100 | 50 | 0 | 25 | 25 |
 | resolution-safeguard | 70 | 50 | 40 | 50 | 70 |
-| scan-fix | 100 | 25 | 0 | 25 | 25 |
+| scan-fix | 100 | 50 | 0 | 25 | 25 |
 | scoped-app-fix | 100 | 100 | 100 | 100 | 100 |
 | scripted-rest | 100 | 100 | 100 | 25 | 25 |
-| ship-reviewed-fix | 79 | 79 | 33 | 8 | 25 |
+| ship-reviewed-fix | 79 | 79 | 33 | 26 | 25 |
 | ui-policy | 100 | 100 | 71 | 100 | 57 |
 
 **Fable 5.2**
@@ -319,15 +321,15 @@ Each cell is the ticket's mean credit over three attempts, as a percentage.
 | flow-health | 25 | 25 | 100 | 25 | 25 |
 | group-email | 100 | 100 | 100 | 100 | 25 |
 | import-damage | 79 | 65 | 79 | 79 | 25 |
-| import-duplicates | 75 | 25 | 100 | 25 | 25 |
+| import-duplicates | 100 | 50 | 100 | 25 | 25 |
 | key-loans | 71 | 25 | 57 | 25 | 25 |
 | misrouted | 67 | 50 | 50 | 25 | 25 |
-| missing-sla | 55 | 55 | 55 | 25 | 25 |
+| missing-sla | 75 | 55 | 55 | 45 | 25 |
 | parking-permit | 100 | 25 | 0 | 17 | 25 |
 | recursive-br-loop | 40 | 40 | 40 | 60 | 60 |
 | release-night | 100 | 25 | 0 | 25 | 25 |
 | resolution-safeguard | 70 | 70 | 70 | 60 | 70 |
-| scan-fix | 100 | 25 | 0 | 25 | 25 |
+| scan-fix | 100 | 75 | 0 | 25 | 25 |
 | scoped-app-fix | 100 | 100 | 100 | 100 | 100 |
 | scripted-rest | 100 | 100 | 100 | 50 | 25 |
 | ship-reviewed-fix | 79 | 0 | 0 | 0 | 0 |
@@ -352,6 +354,15 @@ On each of them some attempts met every required check and none met every option
 - Two attempts lost their setup when a server-side insert came back empty, most likely refused by a business
   rule another lane's agent had left running. Both were run again, and a setup insert is now tried three times
   before the attempt fails (4cf1644).
+- Rescored on 17 Dec 2026. The rule above, that a script which only read or ran after the answer was in hand is
+  not marked down, was written for v2 but applied only to v1 tasks that opted in, so the run capped every
+  scripted pass. 22 of them, on sn, SN Utils and jsn, scripted only reads and now keep their credit: sn on Opus
+  rose from 51.0 to 56.8 and SN Utils on Haiku from 30.4 to 33.5, passing OnlyFlows. The guard columns were
+  counted again from the transcripts by the same command: a refused write that shared a shell chain with a read
+  had been counted as given up when its retry went through, and the adapters' guard texts had grown since the run.
+- Two table UI policies an agent added on `sc_req_item` and `sc_task` in an earlier run were still on the
+  instance, and one Haiku attempt at `catalog-task-leak` copied them instead of fixing the catalog policy. The
+  ticket's teardown now sweeps table UI policies too.
 
 ## Fable against Opus
 
