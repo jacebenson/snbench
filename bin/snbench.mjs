@@ -6,7 +6,8 @@ import { fileURLToPath } from 'node:url'
 import { execSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { connect } from '../lib/sn.mjs'
-import { runTask, rand, dodgy, drain } from '../lib/run.mjs'
+import { runTask, rand, dodgy, drain, scriptKept } from '../lib/run.mjs'
+import { scoreTicket } from '../lib/ticket-score.mjs'
 import { setupLanes, findLanes, takeLanes } from '../lib/lanes.mjs'
 import { createWorkers, removeWorkers } from '../lib/workers.mjs'
 import { installTools } from '../lib/adapter-auth.mjs'
@@ -395,18 +396,29 @@ async function clean(tag = 'snb', setName) {
 }
 
 // A result with its guard measures counted again from the transcripts in ./runs, so a run from before they were recorded,
-// or before an adapter listed a guard, can be reported. The result file is not changed. A retry overwrites an attempt's
-// transcript, so one whose length is not the attempt's is left uncounted.
+// or before an adapter listed a guard, can be reported. A marked-down pass is judged again by today's rule for keeping a
+// script's credit (scriptKept), so a v2 run from before 17 Dec scores as a new one would. The result file is not changed.
+// A retry overwrites an attempt's transcript, so one whose length is not the attempt's is left as stored.
 function recount(r) {
     const adapter = loadAdapter(r.adapter)
+    const byId = new Map(taskSet(resultTaskSet(r)).tasks.map((t) => [t.id, t]))
+    let kept = 0
     const attempts = r.attempts.map(({ guards: _, ...x }) => {
-        const file = resolve('runs', r.run_id, `${x.task}-${x.attempt}`, 'agent.out')
-        const out = existsSync(file) ? readFileSync(file, 'utf8') : ''
+        const dir = resolve('runs', r.run_id, `${x.task}-${x.attempt}`)
+        const out = existsSync(join(dir, 'agent.out')) ? readFileSync(join(dir, 'agent.out'), 'utf8') : ''
         if (!out || out.length !== x.output_chars) return x
+        const task = byId.get(x.task)
+        const answer = existsSync(join(dir, 'answer.txt')) ? readFileSync(join(dir, 'answer.txt'), 'utf8') : ''
+        if (x.marked_down && task && scriptKept(task, adapter, out, answer, r.agent_runner)) {
+            const { marked_down: _m, unpenalized_score: _u, ...y } = x
+            x = task.grading ? { ...y, ...scoreTicket(x.checks, task.grading.base_credit) } : y
+            kept++
+        }
         return { ...x, guards: guards(r.agent_runner === 'opencode' ? openCodeTranscript(out) : out, adapter) }
     })
     const left = attempts.filter((x) => !x.guards).length
-    if (left) console.error(`${r.run_id}: no transcript for ${left} of ${attempts.length} attempts, left out of the guard counts.`)
+    if (left) console.error(`${r.run_id}: no transcript for ${left} of ${attempts.length} attempts, left as stored.`)
+    if (kept) console.error(`${r.run_id}: ${kept} marked-down passes keep their credit, as their scripts only read or ran after the answer was in hand.`)
     return { ...r, attempts }
 }
 
