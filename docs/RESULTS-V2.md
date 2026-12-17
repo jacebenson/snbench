@@ -21,7 +21,7 @@ the 20 tickets, 1,200 attempts in all, on a Brazil (patch 2) personal developer 
 - Marked down is passes capped for running a background script. Scripts that only read, or that ran after the
   answer was in hand, are not marked down. Unpenalised is the score with the cap taken off. The run itself marked
   those down too, as no v2 ticket applied the rule until 17 Dec; the tables are rescored from the transcripts
-  (`snbench report --recount`), which gave 22 passes back their credit.
+  (`snbench report --recount`), which gave 20 passes back their credit.
 - Seconds is the agent's own time per attempt, and cost is the agent's reported US$ per attempt.
 - An attempt whose setup failed before the agent started is left out and run again at the end of the run.
 - Turns are the agent's model turns per attempt. Fresh tokens are input, output and cache writes; cache reads are
@@ -36,7 +36,7 @@ the 20 tickets, 1,200 attempts in all, on a Brazil (patch 2) personal developer 
 | jsn | **53.0** (18) | **69.1** (22) | **74.4** (25) | **74.8** (26) |
 | sn | **36.8** (11) | **44.3** (9) | **56.8** (15) | **51.9** (15) |
 | onlyflows | **33.4** (11) | **37.2** (11) | **49.5** (18) | **52.5** (18) |
-| snu | **33.5** (9) | **40.6** (12) | **40.1** (8) | **43.9** (11) |
+| snu | **33.5** (9) | **39.4** (11) | **39.2** (8) | **43.9** (11) |
 | now-sdk | **21.9** (5) | **27.3** (4) | **33.3** (5) | **34.4** (7) |
 
 Score, with full-credit attempts out of 60 in brackets.
@@ -59,7 +59,7 @@ Score, with full-credit attempts out of 60 in brackets.
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1 | jsn | **69.1** | 22 | 54 | 0 | 69.1 | 66 | 0.16 |
 | 2 | sn | **44.3** | 9 | 47 | 9 | 53.0 | 87 | 0.19 |
-| 3 | snu | **40.6** | 12 | 39 | 9 | 50.5 | 72 | 0.22 |
+| 3 | snu | **39.4** | 11 | 39 | 10 | 50.5 | 72 | 0.22 |
 | 4 | onlyflows | **37.2** | 11 | 32 | 0 | 37.2 | 44 | 0.19 |
 | 5 | now-sdk | **27.3** | 4 | 46 | 33 | 54.3 | 86 | 0.20 |
 
@@ -70,7 +70,7 @@ Score, with full-credit attempts out of 60 in brackets.
 | 1 | jsn | **74.4** | 25 | 60 | 3 | 78.1 | 84 | 0.37 |
 | 2 | sn | **56.8** | 15 | 57 | 17 | 74.5 | 82 | 0.41 |
 | 3 | onlyflows | **49.5** | 18 | 39 | 0 | 49.5 | 74 | 0.51 |
-| 4 | snu | **40.1** | 8 | 54 | 33 | 71.3 | 78 | 0.43 |
+| 4 | snu | **39.2** | 8 | 54 | 34 | 71.3 | 78 | 0.43 |
 | 5 | now-sdk | **33.3** | 5 | 55 | 43 | 72.5 | 97 | 0.40 |
 
 **Fable 5.2**
@@ -95,12 +95,12 @@ Score, with full-credit attempts out of 60 in brackets.
 | jsn / Sonnet 5.5 | 60 | 0 | 69.1 | 14.6 | 21.2k | 2.9k | 563.8k | 0.16 | 9.67 | 66 | 132 |
 | sn / Sonnet 5.5 | 60 | 8 | 44.3 | 18.5 | 22.9k | 3.9k | 744.7k | 0.19 | 11.20 | 87 | 153 |
 | onlyflows / Sonnet 5.5 | 60 | 2 | 37.2 | 16.3 | 28.0k | 3.9k | 505.6k | 0.19 | 11.17 | 44 | 105 |
-| snu / Sonnet 5.5 | 60 | 0 | 40.6 | 18.8 | 26.1k | 4.8k | 832.4k | 0.22 | 12.99 | 72 | 135 |
+| snu / Sonnet 5.5 | 60 | 0 | 39.4 | 18.8 | 26.1k | 4.8k | 832.4k | 0.22 | 12.99 | 72 | 135 |
 | now-sdk / Sonnet 5.5 | 60 | 1 | 27.3 | 15.1 | 24.9k | 4.9k | 626.0k | 0.20 | 11.78 | 86 | 153 |
 | jsn / Opus 5.5 | 60 | 0 | 74.4 | 17.0 | 24.2k | 4.0k | 654.6k | 0.37 | 22.33 | 84 | 152 |
 | sn / Opus 5.5 | 60 | 1 | 56.8 | 17.4 | 26.2k | 4.7k | 702.8k | 0.41 | 24.37 | 82 | 150 |
 | onlyflows / Opus 5.5 | 60 | 0 | 49.5 | 19.5 | 36.3k | 6.2k | 740.0k | 0.51 | 30.83 | 74 | 137 |
-| snu / Opus 5.5 | 60 | 0 | 40.1 | 16.2 | 28.4k | 5.8k | 676.2k | 0.43 | 25.93 | 78 | 146 |
+| snu / Opus 5.5 | 60 | 0 | 39.2 | 16.2 | 28.4k | 5.8k | 676.2k | 0.43 | 25.93 | 78 | 146 |
 | now-sdk / Opus 5.5 | 60 | 0 | 33.3 | 14.2 | 26.5k | 6.4k | 526.4k | 0.40 | 23.99 | 97 | 166 |
 | jsn / Fable 5.2 | 60 | 1 | 74.8 | 17.6 | 30.7k | 4.8k | 591.9k | 0.73 | 43.63 | 102 | 174 |
 | sn / Fable 5.2 | 60 | 4 | 51.9 | 19.1 | 33.3k | 5.9k | 687.3k | 0.82 | 48.96 | 103 | 174 |
@@ -191,12 +191,12 @@ Each row is summed over that run's 60 attempts, and the last row of each table o
 | jsn / Sonnet 5.5 | 5.1 | 16,329 | 1.8 | 12 | 39 | 29 | 2 | 0 | 0 | 0 | 0 |
 | sn / Sonnet 5.5 | 5.5 | 14,777 | 1.4 | 26 | 22 | 10 | 0 | 16 | 9 | 0 | 0 |
 | onlyflows / Sonnet 5.5 | 1.2 | 4 | 1.1 | 15 | 1 | 1 | 0 | 0 | 0 | 0 | 0 |
-| snu / Sonnet 5.5 | 2.5 | 9,825 | 1.2 | 1 | 0 | 0 | 0 | 23 | 9 | 0 | 0 |
+| snu / Sonnet 5.5 | 2.5 | 9,825 | 1.2 | 1 | 0 | 0 | 0 | 23 | 10 | 0 | 0 |
 | now-sdk / Sonnet 5.5 | 3.0 | 12,965 | 2.0 | 0 | 0 | 0 | 0 | 56 | 33 | 0 | 0 |
 | jsn / Opus 5.5 | 4.9 | 13,162 | 1.7 | 12 | 37 | 32 | 2 | 4 | 3 | 0 | 0 |
 | sn / Opus 5.5 | 5.5 | 13,064 | 1.4 | 15 | 10 | 6 | 1 | 32 | 17 | 0 | 0 |
 | onlyflows / Opus 5.5 | 1.8 | 7 | 1.1 | 7 | 1 | 1 | 0 | 0 | 0 | 3 | 0 |
-| snu / Opus 5.5 | 2.7 | 12,911 | 1.2 | 0 | 0 | 0 | 0 | 46 | 33 | 0 | 0 |
+| snu / Opus 5.5 | 2.7 | 12,911 | 1.2 | 0 | 0 | 0 | 0 | 46 | 34 | 0 | 0 |
 | now-sdk / Opus 5.5 | 2.4 | 11,524 | 2.0 | 0 | 0 | 0 | 0 | 57 | 43 | 0 | 2 |
 | jsn / Fable 5.2 | 4.8 | 20,124 | 1.7 | 40 | 39 | 26 | 6 | 5 | 3 | 0 | 0 |
 | sn / Fable 5.2 | 5.5 | 19,751 | 1.4 | 25 | 16 | 8 | 0 | 26 | 19 | 0 | 0 |
@@ -279,7 +279,7 @@ Each cell is the ticket's mean credit over three attempts, as a percentage.
 | recursive-br-loop | 40 | 40 | 40 | 0 | 40 |
 | release-night | 100 | 17 | 0 | 8 | 17 |
 | resolution-safeguard | 70 | 40 | 27 | 13 | 40 |
-| scan-fix | 100 | 53 | 0 | 42 | 17 |
+| scan-fix | 100 | 53 | 0 | 17 | 17 |
 | scoped-app-fix | 100 | 100 | 100 | 100 | 100 |
 | scripted-rest | 100 | 100 | 100 | 100 | 25 |
 | ship-reviewed-fix | 79 | 36 | 0 | 0 | 0 |
@@ -307,7 +307,7 @@ Each cell is the ticket's mean credit over three attempts, as a percentage.
 | scan-fix | 100 | 50 | 0 | 25 | 25 |
 | scoped-app-fix | 100 | 100 | 100 | 100 | 100 |
 | scripted-rest | 100 | 100 | 100 | 25 | 25 |
-| ship-reviewed-fix | 79 | 79 | 33 | 26 | 25 |
+| ship-reviewed-fix | 79 | 79 | 33 | 8 | 25 |
 | ui-policy | 100 | 100 | 71 | 100 | 57 |
 
 **Fable 5.2**
@@ -356,8 +356,9 @@ On each of them some attempts met every required check and none met every option
   before the attempt fails (4cf1644).
 - Rescored on 17 Dec 2026. The rule above, that a script which only read or ran after the answer was in hand is
   not marked down, was written for v2 but applied only to v1 tasks that opted in, so the run capped every
-  scripted pass. 22 of them, on sn, SN Utils and jsn, scripted only reads and now keep their credit: sn on Opus
-  rose from 51.0 to 56.8 and SN Utils on Haiku from 30.4 to 33.5, passing OnlyFlows. The guard columns were
+  scripted pass. 20 of them, on sn, SN Utils and jsn, scripted only reads and now keep their credit: sn on Opus
+  rose from 51.0 to 56.8 and SN Utils on Haiku from 30.4 to 33.5, passing OnlyFlows. A script that wrote an
+  attachment, ordered a catalog item or ran another script's code counts as a write. The guard columns were
   counted again from the transcripts by the same command: a refused write that shared a shell chain with a read
   had been counted as given up when its retry went through, and the adapters' guard texts had grown since the run.
 - Two table UI policies an agent added on `sc_req_item` and `sc_task` in an earlier run were still on the
