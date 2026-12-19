@@ -3,7 +3,16 @@
 Five tools, one model (`claude-haiku-4-5-20251001`), three attempts at each of the 47 tasks, on
 a personal developer instance. The agent was Claude Code in print mode. Other models
 were not run. [RESULTS.md](RESULTS.md) has the 22 and 23 Nov run, on fewer tasks and older tool
-versions, so its figures are not comparable with these.
+versions, so its figures are not comparable with these. snbench is written by jsn's two main contributors, and jsn is one of the tools it compares.
+
+Three of the tasks had faults, fixed on 20 Dec 2026. The tables below were not regraded.
+
+- `rest-discover` refused an endpoint written without its leading `/api`, which is how the instance's own catalogue writes it. With
+  that accepted sn would have scored 86.1, not 83.8.
+- `update-set-export` passed any file that began with `<` and held the right words. It now wants the customer updates as
+  `sys_update_xml` records, so read its scores as an upper limit.
+- `fix-script-ship` told the agent that committing an update set runs the fix script in it. It does not: someone runs it by hand.
+  The checks were right, but the wording may have misled an agent.
 
 | Adapter | Tool | Version |
 | --- | --- | --- |

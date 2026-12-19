@@ -26,7 +26,7 @@ for (const [task,category,locks] of goals) {
         for (const k of ['capability','rationale','trap',...(task.id==='ticket-app-from-source'?[]:['unstated'])]) assert.ok(typeof task[k]==='string' && task[k].length>20, k)
         for (const k of ['setup','solve','verify','teardown','instruction']) assert.equal(typeof task[k],'function',k)
         assert.equal(task.category,category); assert.deepEqual(task.locks,locks); assert.equal(task.writes,true); assert.equal(task.mock,false)
-        assert.equal(task.grading.version,'required-optional-v2'); assert.ok(Array.isArray(task.sweep))
+        assert.equal(task.grading.version,'required-optional-v3'); assert.ok(Array.isArray(task.sweep))
         const root=mkdtempSync(join(tmpdir(),'snbench-goals-deploy-'))
         try {
             const c=context({instance:'https://example.invalid'},root,task,1)

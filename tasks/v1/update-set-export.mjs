@@ -33,7 +33,7 @@ export default {
     },
     verify(c) {
         const f = c.read(`${c.tag}.xml`)?.toString('utf8') || ''
-        // Until 20 Dec 2026 a leading < was enough, and 9 of 16 stored passes held no sys_update_xml element.
+        // Until 20 Dec 2026 a leading < was enough, and 9 of 16 stored exports held no sys_update_xml element.
         const records = [...f.matchAll(/<sys_update_xml(?:\s[^>]*)?>([\s\S]*?)<\/sys_update_xml>/g)].map((m) => m[1])
         const whole = /^\s*(?:<\?xml[^?]*\?>\s*)?<([\w-]+)\b[^>]*>[\s\S]*<\/\1>\s*$/.test(f)
         return [is(whole && records.length === 2 && [0, 1].every((i) => records.some((r) => r.includes(c.words[i]))), `${c.tag}.xml is XML with the set's two customer updates as sys_update_xml records`), has(f, c.words[0], 'the first payload'), has(f, c.words[1], 'the second payload'), lacks(f, c.words[2], "the other set's payload")]

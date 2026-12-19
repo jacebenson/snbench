@@ -23,6 +23,17 @@ test('a seed picks the same sample, in list order, and another seed usually anot
     assert.throws(() => sample(list, 0, 'abc'), /positive/)
 })
 
+test('a smaller sample is part of a larger one, is spread over the categories, and is the same for every tool', async () => {
+    const { default: v2 } = await import('../tasks/v2/index.mjs')
+    const ids = (k, ...seed) => sample(v2, k, ...seed).map((t) => t.id)
+    for (let k = 1; k < v2.length; k++) assert.ok(ids(k).every((id) => ids(k + 1).includes(id)), `${k} tickets are in the ${k + 1}`)
+    assert.deepEqual(ids(v2.length + 30), v2.map((t) => t.id), 'a count past the set runs the set')
+    const of = (list) => Object.fromEntries([...new Set(v2.map((t) => t.category))].map((c) => [c, list.filter((t) => t.category === c).length]))
+    const all = of(v2), ten = of(sample(v2, 10))
+    for (const c of Object.keys(all)) assert.ok(Math.abs(ten[c] - all[c] / 2) <= 1, `${c}: ${ten[c]} of ${all[c]}`)
+    assert.notDeepEqual(ids(10), ids(10, 'another'))
+})
+
 test('wording and pair order come from the seed alone, and vary across attempts', () => {
     assert.equal(variantOf(undefined, 'ticket-a', 1), 0)
     const v = Array.from({ length: 60 }, (_, n) => variantOf('s', 'ticket-a', n))

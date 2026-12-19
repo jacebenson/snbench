@@ -2,7 +2,8 @@
 import { pickSet, pickedSet } from '../../lib/lanes.mjs'
 // Passing every required check earns the base; optional checks earn the rest, weighted 4 for the requirement a
 // senior admin meets though the ticket never states it, 2 for good practice, 1 for a courtesy.
-export const grading = Object.freeze({version:'required-optional-v2', base_credit:0.25})
+// v3 (20 Dec 2026): parking-permit and release-night are not capped for a script, and misrouted's live incidents are not graded.
+export const grading = Object.freeze({version:'required-optional-v3', base_credit:0.25})
 // cap names the v1 task whose capability the check exercises, so a goal run still says which capability failed.
 export const check = (ok,what,cap) => ({ok:Boolean(ok),what,required:true,...(cap?{cap}:{})})
 export const optional = (ok,what,points=1,cap) => ({ok:Boolean(ok),what,required:false,points,...(cap?{cap}:{})})
