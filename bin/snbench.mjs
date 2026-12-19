@@ -269,14 +269,14 @@ async function run(opts) {
         stopIfRefused(rec)
         for (let retry = 1; dodgy(rec) && retry <= 2; retry++) {
             result.discarded.push(rec)
-            progress.note(`  ${tag}: instance errors, retrying (${retry}/2) ...`)
+            progress.note(`  ${tag}: ${rec.mcp_errors ? 'MCP server lost' : 'instance errors'}, retrying (${retry}/2) ...`)
             await healthy(sn, progress.note)
             rec = await go()
             stopIfRefused(rec)
         }
         if (lane) rec.lane = lane.user_name
         // A pass still marked down after its reruns stays in the score, marked down.
-        if ((dodgy(rec) && !rec.pass) || rec.setup_failed) rec.discounted = true
+        if ((dodgy(rec) && !rec.pass) || rec.mcp_errors || rec.setup_failed) rec.discounted = true
         applyCostProvenance(rec, costBasis)
         if (costBasis && rec.list_cost_usd !== undefined && !result.cost_basis) result.cost_basis = costBasis
         const failed = rec.checks.filter((x) => !x.ok).map((x) => x.what)
