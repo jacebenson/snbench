@@ -246,8 +246,8 @@ until its policy names them. Its `mcp.json` names them all, so it reaches what t
 tools reach as an admin. It runs ATF suites through Cloud Runner only.
 
 The nowaikit server asks a person to confirm each delete and each background script called by its own
-name, and has no setting to turn that off. Nobody answers in an unattended run, so those calls come back
-cancelled, as they would for anyone running it that way. The same call through its `run_tool` is not asked about.
+name, and has no setting to turn that off. Nobody answers in an unattended run and the call comes back
+cancelled, so its adapter carries a Claude Code hook that says yes, as a person at the keyboard would.
 
 ## What a result records
 

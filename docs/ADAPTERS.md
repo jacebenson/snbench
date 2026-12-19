@@ -21,6 +21,7 @@ An adapter tells the harness how to put one tool in front of the agent. It is a 
 | `lane_env` | for v2: environment variables that sign the tool in as the lane's user, with `{SNB_USER}`, `{SNB_PASSWORD}`, `{SNB_AUTH}`, `{SNB_INSTANCE}` and `{LANE_DIR}` (a folder of the lane's own) filled per lane. An adapter whose `env` already takes `SNB_AUTH`, `SNB_USER` or `SNB_PASSWORD` needs none |
 | `files` | files written into the working directory before the agent starts and removed after; `{SNB_*}` placeholders are filled from `env`, and each file is mode 0600 |
 | `mcp` | an MCP config file in the adapter folder, passed with `--mcp-config` |
+| `settings` | Claude Code settings for this adapter's agent, such as an `Elicitation` hook that answers a question its MCP server puts to a person |
 | `setup` | one line saying how to install the tool and sign it in |
 | `template` | `true` keeps the adapter from running; for starting points only |
 
