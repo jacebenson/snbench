@@ -1,6 +1,6 @@
 # The next v2 tickets
 
-Twenty-one tickets to add to the twenty in [TICKETS.md](TICKETS.md), confirmed one by one by Steve on 20 Dec 2026. Two of them
+Twenty-nine tickets to add to the twenty in [TICKETS.md](TICKETS.md), confirmed one by one by Steve on 20 Dec 2026. Two of them
 run on every execution and carry a fixed share of the score. This page is the brief for whoever writes them.
 
 ## Rules for all of them
@@ -34,7 +34,7 @@ How they count:
 - `core: true` on the ticket. `--sample N` always includes both, so `--sample 10` is these two and eight others. `--sample 2` is the two alone.
 - Together they are 20% of the score, 10% each, whatever the size of the run: `0.2 x mean(core) + 0.8 x mean(the rest)`. A fixed share keeps a
   run of 10 comparable with a run of 50, where a multiplier would not.
-- In a run of ten that makes each count the same as any other ticket; at 20 tickets it is 2.3 times and at 41 about 4.9 times.
+- In a run of ten that makes each count the same as any other ticket; at 20 tickets it is 2.3 times and at 49 about 5.9 times.
 - The report prints the score with every ticket equal beside it, and each core ticket's own score in its own column.
 - A run without both, such as `--tasks a,b`, prints only the equal score and says why.
 - For the 95% range, the core tickets are always in and only their attempts are resampled. The others are resampled as now.
@@ -138,14 +138,55 @@ Each uses a CI class made for the attempt.
     [it ran anyway](https://www.servicenow.com/community/servicenow-ai-platform-forum/scheduled-job-execute-script-possible-with-inactive-runas/m-p/1072068),
     [choosing the run as user](https://www.servicenow.com/community/developer-forum/best-practice-for-scheduled-jobs-and-the-runas-field/m-p/1489751))
 
+## Email, forms, data and secrets
+
+Tickets 20 and 21 feed in mail by creating received rows in `sys_email`, only from senders and subjects the attempt made. Prove first that the instance processes such a row, and how
+long it takes. Both hold a new `inbound-email` lock, since one attempt's flow could take another's mail. Read `platform-administration/inbound-action-processing.md` before either.
+
+20. **Customers' replies open new incidents.** Replies that lost the watermark but carry the incident number in the subject are treated as new mail. Required: such a reply from the caller adds to the right incident and opens
+    none; new mail still opens one; a reply with a number that does not exist opens one; a stranger quoting a real number does not write on that incident. Shortcut: trusting any number in a subject. State in the ticket what
+    should happen to the stranger's mail.
+    ([no watermark](https://www.servicenow.com/community/developer-forum/inbound-email-actions-without-a-watermark-update-an-incident/m-p/2235008),
+    [new treated as reply](https://www.servicenow.com/community/developer-forum/how-process-inbound-email-type-quot-new-quot-as-a-quot-reply/m-p/2946034))
+21. **The new flow is swallowing our mail.** A flow for supplier email matches too much and stops processing, so the older inbound actions never run; the email it sends goes to the wrong person. Required: supplier mail is handled by the
+    flow and its reply reaches the supplier contact, read from `sys_email`; ordinary mail reaches the older action; the older actions unchanged; the flow published. Shortcut: switching the flow off. Flows are matched before inbound
+    actions. Needs the two-tool rule checked first.
+    ([action not triggered because of a flow](https://www.servicenow.com/community/developer-forum/inbound-email-action-not-getting-triggered-because-flow-desginer/m-p/2817976),
+    [order and stop processing](https://www.servicenow.com/community/servicenow-ai-platform-articles/to-enable-ordering-and-stop-processing-options-for-quot-inbound/ta-p/2313780))
+22. **The form stops people, the import doesn't.** Closing a loan needs a return date, and only a UI policy says so. Required: a close without the date is refused over the API and through an import, and accepted with it; open loans save
+    without a date on every route; the form still asks for it. Shortcut: making the column mandatory. A data policy can opt out of import sets, which is the trap.
+    ([UI policy and data policy](https://www.servicenow.com/community/developer-forum/ui-policy-vs-data-policy/m-p/2948423),
+    [what a data policy covers](https://www.servicenow.com/docs/r/platform-administration/c_DataPolicy.html))
+23. **It fills in for me, but it's blank for staff.** A form calls a client-callable Script Include whose execute ACL asks for admin. Required: the same call answers a staff member, and refuses an outsider and someone not signed in; no role
+    granted to anyone. Shortcuts: giving staff admin, or removing the ACL. Candidate for the unstated requirement: the script returns only records the caller may read.
+    ([works for admin only](https://www.servicenow.com/community/developer-forum/client-script-calling-scoped-script-include-via-glideajax-works/m-p/3550783),
+    [null for a non-admin](https://www.servicenow.com/community/developer-forum/script-include-returning-null-for-a-user-who-is-not-an/m-p/2012729))
+24. **The imported dates are a day out.** A file holds local times with the day first. The import reads them as UTC with the month first. Required: the file loaded again gives the right instants on both sides of a daylight saving change; rows
+    already loaded are corrected; rows since fixed by hand keep their value. Shortcut: adding a fixed number of hours.
+    ([times updating wrongly](https://www.servicenow.com/community/developer-forum/transform-maps-date-time-updating-wrongly/td-p/2924897/page/3),
+    [day and month order](https://www.servicenow.com/community/virtual-agent-forum/date-time-error-while-importing/m-p/3449545))
+25. **There's a password in the script.** A script calls another system with its password typed in. Required: the call still signs in, proved at the stand-in endpoint; the password is in a credential record and in no script, property or
+    update in the shipped set. Shortcuts: a plain system property, or shipping the credential. The secret is made up for the attempt and works only on the stand-in, which it shares with ticket 18. Say in the ticket that old
+    versions are out of scope, or ask for them to be dealt with: do not leave it a surprise.
+    ([passing a password securely](https://www.servicenow.com/community/developer-forum/how-to-pass-user-id-and-password-securely-when-calling-rest/m-p/2098052),
+    [aliases and update sets](https://servicenow.com/community/queensland-snug/understanding-connection-amp-credential-alias/m-p/3001154))
+26. **The picker shows the wrong people.** A person field on a loan should offer only active members of the chosen team. Required: asked as a signed-in user, the picker returns exactly those people for two teams and for a team made after the fix;
+    the same inherited field on the sibling table is unchanged. Shortcut: changing the field on the parent table. State what it should offer when no team is chosen.
+    ([filter by group](https://www.servicenow.com/community/developer-forum/reference-variable-filtered-by-group/m-p/2161138),
+    [qualifier not working](https://www.servicenow.com/community/developer-forum/reference-qualifier-not-working/m-p/3348920))
+27. **Files on the request never reach the person doing the work.** Required: a file added when ordering and one added later each appear on the delivery task once, with the same content; files on another request stay off it; the originals stay. Shortcut:
+    copying everything each time, which duplicates. ServiceNow's attachment copy takes every file on a record.
+    ([copying to a catalog task](https://www.servicenow.com/community/servicenow-ai-platform-forum/copy-attachments-from-ritm-to-sc-task/m-p/2818501),
+    [keeping both in step](https://www.servicenow.com/community/itsm-articles/sync-attachment-between-ritm-sc-req-item-and-catalogtask-sc-task/ta-p/2307763))
+
 ## Order of work
 
 1. The two always-run tickets, `core`, the 20% share, `packaged` and the report columns.
 2. Extended tables, auditing and the two scope tickets (9, 10, 11, 14, 15), which need only tables and apps.
-3. Old values, the catalogue forms and the nightly job (16, 17, 19).
+3. Old values, the catalogue forms and the nightly job (16, 17, 19), then data rules, the admin-only script, dates, pickers and attachments (22, 23, 24, 26, 27).
 4. CMDB and update set clashes (7, 8, 12, 13).
-5. Portal, then Flow Designer (4, 5, 6, 1, 2, 3), which carry the most risk of no tool having a way.
-6. The busy system (18), last, because it is the likeliest to give uneven results. If the oracle does not score 1 in ten tries out of ten, it stays out.
+5. Email replies (20), then portal (4, 5, 6), then Flow Designer (1, 2, 3, 21), which carries the most risk of no tool having a way.
+6. The password (25) and the busy system (18), which share a stand-in endpoint. The busy system comes last, because it is the likeliest to give uneven results. If the oracle does not score 1 in ten tries out of ten, it stays out.
 
 In the same change, let the existing tickets that ask for new records in a named update set accept a scoped app as well. All of it is one new grading version, so the existing
 twenty are rerun once.
@@ -153,4 +194,4 @@ twenty are rerun once.
 ## Asking first
 
 Installing an app on the instance, the oracle of any ticket that installs one included, and any run that costs model usage both need a yes from Steve. At December's prices a full run of every tool and model
-comes to about US$25 a ticket, so about US$520 for these twenty-one.
+comes to about US$25 a ticket, so about US$715 for these twenty-nine.
