@@ -225,6 +225,7 @@ how to reach the tool and where its help is, and nothing about how to do the tas
 | `now-sdk` | [ServiceNow SDK CLI](https://www.npmjs.com/package/@servicenow/sdk) | `now-sdk explain`, the Fluent SDK reference only |
 | `sn` | [servicenow-cli](https://github.com/tehubersheezy/servicenow-cli) (Rust) | none; `apisearch` reads the instance's REST API specs |
 | `onlyflows` | [OnlyFlows ServiceNow MCP](https://github.com/onlyflowstech/servicenow-mcp) | none |
+| `jsn-mcp` | `jsn mcp`, jsn's own MCP server, with no shell | `jsn docs`, through the server |
 | `nowaikit` | [NowAIKit ServiceNow MCP](https://github.com/aartiq/nowaikit) | none |
 | `mcp-template` | a starting point for an MCP server | - |
 
