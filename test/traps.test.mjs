@@ -25,7 +25,7 @@ test('traps is a ticket set of its own, and v2 does not hold its tickets', async
 })
 
 test('a traps result reports under its own name, and never beside a v2 one', () => {
-    const run = (task_set) => ({ task_set, grading_version: 'required-optional-v3', adapter: 'x', track: 'oracle', attempts: [{ task: 'a', attempt: 1, score: 1, checks: [] }] })
+    const run = (task_set) => ({ task_set, grading_version: 'required-optional-v4', adapter: 'x', track: 'oracle', attempts: [{ task: 'a', attempt: 1, score: 1, checks: [] }] })
     assert.match(report([run('traps')]), /^# traps: /)
     assert.match(report([run('v2')]), /^# v2: /)
     assert.throws(() => report([run('traps'), run('v2')]), /different task sets/)
@@ -35,7 +35,7 @@ test('every trap says what it tests, and its text gives nothing away', () => {
     const c = { tag: 'snbabc123', Tag: 'Snbabc123', stamp: 'S', rule: { name: 'R' }, board: { user_name: 'U' }, rest: { url: '/api/x' }, open: [1, 2], hidden: [3] }
     for (const t of traps) {
         for (const k of ['capability', 'rationale', 'trap', 'unstated']) assert.ok(t[k], `${t.id} ${k}`)
-        assert.equal(t.grading.version, 'required-optional-v3')
+        assert.equal(t.grading.version, 'required-optional-v4')
         assert.ok(capsOf(t).size, t.id)
         for (const say of [t.instruction, ...t.rewordings]) assert.doesNotMatch(say(c), /credit|score|optional|boolean|query rule|GlideRecord|getRowCount|condition|update\(\)|\u2014/i, t.id)
     }

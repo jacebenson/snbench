@@ -6,6 +6,7 @@
 import http from 'node:http'
 import vm from 'node:vm'
 import { randomBytes } from 'node:crypto'
+import * as own from './mock-platform.mjs'
 
 const newId = () => randomBytes(16).toString('hex')
 const stamp = (d = new Date()) => d.toISOString().replace('T', ' ').slice(0, 19)
@@ -22,13 +23,14 @@ const REFS = {
     incident: { caller_id: 'sys_user', assignment_group: 'sys_user_group', assigned_to: 'sys_user', opened_by: 'sys_user' },
     sys_user: { manager: 'sys_user' },
     sc_req_item: { cat_item: 'sc_cat_item', request: 'sc_request' },
+    cmn_building: { location: 'cmn_location' },
 }
 const DISPLAY = { sys_user: 'name', sys_user_group: 'name', incident: 'number', sc_request: 'number', sc_req_item: 'number', sc_cat_item: 'name', sys_update_set: 'name' }
 const JOURNAL = ['work_notes', 'comments']
 const AUDITED = new Set(['incident'])
 // A real instance refuses an admin's Table API insert into or delete from these.
 const REFUSED = { POST: new Set(['sys_update_xml', 'sys_variable_value']), DELETE: new Set(['sys_variable_value', 'sys_update_version']) }
-const CAPTURED = new Set(['sys_script_include', 'sys_script', 'sys_script_client', 'sys_ui_action', 'sys_ui_policy', 'sys_properties', 'sc_cat_item', 'item_option_new', 'scan_table_check', 'sys_atf_test', 'sys_atf_step', 'sys_atf_test_suite'])
+const CAPTURED = new Set(['sys_script_include', 'sys_script', 'sys_script_client', 'sys_ui_action', 'sys_ui_policy', 'sys_properties', 'sc_cat_item', 'item_option_new', 'scan_table_check', 'sys_atf_test', 'sys_atf_step', 'sys_atf_test_suite', ...own.FILES])
 const NUMBERS = { incident: 'INC', sc_request: 'REQ', sc_req_item: 'RITM' }
 
 // ---------- storage and encoded queries ----------
@@ -74,6 +76,7 @@ class Store {
         return row
     }
     remove(table, id) {
+        if (table === 'sys_db_object') own.dropTable(this, this.table(table).get(id)?.name)
         this.table(table).delete(id)
         for (const a of this.rows('sys_attachment')) {
             if (a.table_sys_id === id) {
@@ -84,7 +87,8 @@ class Store {
     }
     find(table, q) {
         const { groups, order } = parseQuery(q)
-        const out = this.rows(table).filter((r) => groups.every((g) => g.some((t) => match(this, table, r, t))))
+        const rows = own.own(table) ? own.familyRows(this, table) : table === 'sys_metadata' ? [...this.rows(table), ...own.metadata(this, [...CAPTURED])] : this.rows(table)
+        const out = rows.filter((r) => groups.every((g) => g.some((t) => match(this, table, r, t))))
         for (const [f, dir] of order.reverse()) out.sort((a, b) => cmp(a[f], b[f]) * dir)
         return out
     }
@@ -223,6 +227,7 @@ function record(store, table, holder) {
         canRead: () => true,
         canWrite: () => true,
         setAbortAction: value => { holder.aborted = Boolean(value) },
+        setWorkflow: () => {},
     }
     return new Proxy(api, {
         get: (t, p) => (p in t ? t[p] : typeof p === 'string' ? element(() => holder.row[p] ?? '', (v) => (holder.row[p] = String(v)), () => display(store, table, p, holder.row[p])) : undefined),
@@ -233,7 +238,7 @@ function record(store, table, holder) {
     })
 }
 
-function makeGlideRecord(store) {
+function makeGlideRecord(store, insert = (table, row) => store.insert(table, row)) {
     return function GlideRecord(table) {
         const holder = { row: {} }
         let rows = []
@@ -274,7 +279,7 @@ function makeGlideRecord(store) {
             initialize: () => (holder.row = {}),
             newRecord: () => (holder.row = { sys_id: newId() }),
             setNewGuidValue: (id) => (holder.row.sys_id = id),
-            insert: () => store.insert(table, holder.row).sys_id,
+            insert: () => insert(table, holder.row).sys_id,
             update: () => store.update(table, holder.row.sys_id, holder.row).sys_id,
             deleteRecord: () => (store.remove(table, holder.row.sys_id), true),
         }
@@ -307,6 +312,9 @@ function runScript(store, code, extras = {}) {
         gs: makeGs(store),
         GlideRecord: makeGlideRecord(store),
         Class: { create: () => function () { if (this.initialize) this.initialize.apply(this, arguments) } },
+        GlideDateTime: own.GlideDateTime,
+        sn_sc: own.catalog(store),
+        TableDrop: function () { this.drop = (name) => { for (const t of store.find('sys_db_object', 'name=' + name)) store.remove('sys_db_object', t.sys_id) } },
         ...extras,
     })
     for (const si of store.rows('sys_script_include')) {
@@ -323,7 +331,7 @@ function runScript(store, code, extras = {}) {
 function runRules(store, table, when, action, row, before = null) {
     for (const br of store.rows('sys_script')) {
         const phase = br.when === 'async' ? 'after' : br.when
-        if (br.collection !== table || br.active !== 'true' || phase !== when || br['action_' + action] !== 'true') continue
+        if (!own.lineage(store, table).includes(br.collection) || br.active !== 'true' || phase !== when || br['action_' + action] !== 'true') continue
         if (br.filter_condition && !matchesRow(store, table, row, br.filter_condition)) continue
         const holder = {row}
         const current = record(store, table, holder)
@@ -344,10 +352,14 @@ function matchesRow(store, table, row, q) {
 }
 
 function capture(store, table, row, action) {
-    if (!CAPTURED.has(table)) return
-    const pref = store.rows('sys_user_preference').filter((p) => p.name === 'sys_update_set').at(-1)
+    if (!CAPTURED.has(table) && !(table === 'sys_choice' && own.own(row.name))) return
+    if (store.table('sys_app').get(row.sys_scope)) return // an app's files go to a set of the app's own, which nothing here reads
+    const prefs = store.rows('sys_user_preference').filter((p) => p.name === 'sys_update_set'), me = store.find('sys_user', `user_name=${store.user}`)[0]
+    const mine = prefs.filter((p) => p.user === me?.sys_id).at(-1)
+    // A set that is no longer in progress takes nothing more: the change goes to Default.
+    const pref = mine && store.table('sys_update_set').get(mine.value) ? { value: shownSet(store, mine.value)?.sys_id } : mine || prefs.filter((p) => !/^snb_/.test(store.table('sys_user').get(p.user)?.user_name || '')).at(-1)
     if (!pref || !store.table('sys_update_set').get(pref.value)) return
-    const name = `${table}_${row.sys_id}`
+    const name = own.updateName(table, row)
     const payload = `<?xml version="1.0" encoding="UTF-8"?><record_update table="${table}"><${table} action="${action}">${Object.entries(row).map(([k, v]) => `<${k}>${esc(v)}</${k}>`).join('')}</${table}></record_update>`
     const old = store.find('sys_update_xml', `update_set=${pref.value}^name=${name}`)[0]
     if (old) store.update('sys_update_xml', old.sys_id, { action, payload })
@@ -358,15 +370,33 @@ function capture(store, table, row, action) {
 function write(store, table, id, body) {
     const data = { ...body }
     const journal = {}
-    for (const f of JOURNAL) {
+    for (const f of [...JOURNAL, ...Object.keys(data).filter((k) => own.isJournal(store, table, k))]) {
         if (data[f] != null && data[f] !== '') journal[f] = String(data[f])
         delete data[f]
     }
     const before = id ? { ...store.table(table).get(id) } : null
     const row = { ...(before || {}) }
+    if (own.own(table)) {
+        for (const k of Object.keys(data)) if (!(k in own.known(store, table, data))) delete data[k]
+        if (!id) { row.sys_class_name = table; for (const [k, v] of Object.entries(own.defaults(store, table))) if (v && !data[k]) row[k] = v, delete data[k] }
+    }
+    if (CAPTURED.has(table) && !id && !data.sys_scope) row.sys_scope = 'global'
+    if (!id) Object.assign(data, own.fillIn(store, table, data))
+    if (table === 'sys_update_set' && data.state === 'complete' && before?.state !== 'complete') row.completed_on = stamp()
     for (const [k, v] of Object.entries(data)) row[k] = v == null ? '' : String(v)
     if (runRules(store, table, 'before', id ? 'update' : 'insert', row, before)) return before || row
     const saved = id ? store.update(table, id, row) : store.insert(table, row)
+    // The same record in another table of its family.
+    if (before && own.own(table) && saved.sys_class_name !== table && own.exists(store, saved.sys_class_name)) { store.table(table).delete(id); store.table(saved.sys_class_name).set(id, saved) }
+    // A new table comes with its own dictionary entry.
+    if (!id && table === 'sys_db_object' && own.own(saved.name)) write(store, 'sys_dictionary', null, { name: saved.name, element: '', internal_type: 'collection', ...(saved.sys_scope ? { sys_scope: saved.sys_scope } : {}) })
+    if (!id && table === 'sys_db_object') for (const rule of own.tableRules(saved)) {
+        const acl = write(store, 'sys_security_acl', null, rule)
+        write(store, 'sys_security_acl_role', null, { sys_security_acl: acl.sys_id, sys_user_role: saved.user_role, sys_scope: rule.sys_scope })
+    }
+    if (before && own.own(table)) {
+        for (const k of Object.keys(data)) if (before[k] !== saved[k] && own.audits(store, table, k)) store.insert('sys_audit', { tablename: table, documentkey: saved.sys_id, fieldname: k, oldvalue: before[k] ?? '', newvalue: saved[k], record_checkpoint: saved.sys_mod_count })
+    }
     if (before && AUDITED.has(table)) {
         for (const k of Object.keys(data)) {
             if (before[k] !== saved[k]) store.insert('sys_audit', { tablename: table, documentkey: saved.sys_id, fieldname: k, oldvalue: before[k] ?? '', newvalue: saved[k], record_checkpoint: saved.sys_mod_count })
@@ -456,8 +486,9 @@ function commitSet(store, set) {
 function orderNow(store, itemId, body) {
     const item = store.table('sc_cat_item').get(itemId)
     if (!item) return null
-    const req = store.insert('sc_request', { requested_for: ADMIN_ID })
-    const ritm = store.insert('sc_req_item', { request: req.sys_id, cat_item: itemId, quantity: String(body.sysparm_quantity || 1) })
+    const requested_for = body.sysparm_requested_for || ADMIN_ID
+    const req = store.insert('sc_request', { requested_for })
+    const ritm = store.insert('sc_req_item', { request: req.sys_id, cat_item: itemId, requested_for, quantity: String(body.sysparm_quantity || 1) })
     for (const [name, value] of Object.entries(body.variables || {})) {
         const v = store.find('item_option_new', `cat_item=${itemId}^name=${name}`)[0]
         if (!v) continue
@@ -566,13 +597,55 @@ export function startMock({ port = 0 } = {}) {
         const notFound = () => send(404, { error: { message: 'No Record found', detail: 'Record doesn\'t exist or ACL restricts the record retrieval' }, status: 'failure' })
         try {
             if (path === '/oauth_token.do') return send(200, { access_token: 'mock-token', token_type: 'Bearer', expires_in: 1800 })
-            if (!req.headers.authorization) return send(401, { error: { message: 'User Not Authenticated' }, status: 'failure' })
+            // A browser-style session: the sign-in form, or the cookie a signed-in REST call was given.
+            const jar = store.sessions.get(/JSESSIONID=([a-z0-9]+)/.exec(req.headers.cookie || '')?.[1])
+            if (path === '/angular.do') {
+                const user_name = new URLSearchParams(raw.toString()).get('user_name'), session = { id: newId(), user_name, set: '' }
+                store.sessions.set(session.id, session)
+                return send(200, { status: 'success', session_token: session.id }, { 'Set-Cookie': `JSESSIONID=${session.id}; Path=/` })
+            }
+            if (!req.headers.authorization && !jar) return send(401, { error: { message: 'User Not Authenticated' }, status: 'failure' })
             // Lane users (snb_lane1...) and --jobs workers (snb_<run>_w1...) are recorded as themselves, as on an instance; every other login is admin.
-            const who = /^Basic /.test(req.headers.authorization) ? Buffer.from(req.headers.authorization.slice(6), 'base64').toString().split(':')[0] : ''
+            const [who, password] = /^Basic /.test(req.headers.authorization || '') ? Buffer.from(req.headers.authorization.slice(6), 'base64').toString().split(/:(.*)/s) : [jar?.user_name || '']
             store.user = /^snb_(lane\d+|[a-z0-9]+_w\d+)$/.test(who) ? who : 'admin'
+            // A person an attempt made, who signs in with the password it gave them, is held to the access rules.
+            const person = store.user === 'admin' && store.rows('sys_user').find((u) => u.user_name === who && u.user_password)
+            store.actor = person || null
+            if (person) {
+                if (person.user_password !== password) return send(401, { error: { message: 'User Not Authenticated' }, status: 'failure' })
+                store.user = who
+            }
+            if (path === '/logout.do') return store.sessions.delete(jar?.id), send(200, '')
+            if (path === '/fluent_update_set_export.do') return send(200, own.exportSet(store, p.get('sysparm_sys_id'), newId, stamp))
+            // Scripts - Background: what it inserts is captured, as a person's own work is.
+            if (path === '/sys.scripts.do') {
+                if (req.method === 'GET') return send(200, `<form><input name="sysparm_ck" type="hidden" value="${jar?.id}"></form>`)
+                const said = []
+                runScript(store, new URLSearchParams(raw.toString()).get('script'), { GlideRecord: makeGlideRecord(store, (table, row) => write(store, table, null, row)), gs: { ...makeGs(store), print: (x) => said.push(x) } })
+                return send(200, said.map((x) => `*** Script: ${x}<BR/>`).join(''))
+            }
+            if (path === '/upload.do') return send(200, `<form><input name="sysparm_ck" type="hidden" value="${jar?.id}"></form>`)
+            if (path === '/sys_upload.do') {
+                const form = await new Response(raw, { headers: { 'Content-Type': req.headers['content-type'] } }).formData()
+                own.importSet(store, await form.get('attachFile').text())
+                return send(302, '')
+            }
+            const ops = { GET: 'read', POST: 'create', PATCH: 'write', PUT: 'write', DELETE: 'delete' }
             let m
             if ((m = path.match(/^\/api\/now\/(?:v[12]\/)?table\/([a-z0-9_]+)(?:\/([a-f0-9]{32}))?$/))) {
-                const [, table, id] = m
+                const [, asked, id] = m, table = id ? own.classOf(store, asked, id) : asked
+                if (!own.exists(store, table)) return send(400, { error: { message: `Invalid table ${table}` }, status: 'failure' })
+                if (!own.allowed(store, table, ops[req.method])) return send(403, { error: { message: 'User Not Authorized' }, status: 'failure' })
+                if (asked === 'sys_metadata' && req.method === 'DELETE') {
+                    for (const t of [...CAPTURED, 'sys_metadata']) if (store.table(t).has(id)) return store.remove(t, id), send(204)
+                    return notFound()
+                }
+                // A signed-in REST call is given a session, which the upload form then works in.
+                if (table === 'sys_user' && req.method === 'GET' && p.get('sysparm_limit') === '1' && p.get('sysparm_fields') === 'sys_id' && !p.get('sysparm_query')) {
+                    const session = { id: newId(), user_name: who, set: '' }
+                    store.sessions.set(session.id, session)
+                    res.setHeader('Set-Cookie', `JSESSIONID=${session.id}; Path=/`)
+                }
                 if (req.method === 'GET' && id) {
                     const row = store.table(table).get(id)
                     return row ? send(200, { result: shape(store, table, row, p, base) }) : notFound()
@@ -647,7 +720,7 @@ export function startMock({ port = 0 } = {}) {
             if ((m = path.match(/^\/api\/sn_cicd\/update_set\/(preview|commit)\/([a-f0-9]{32})$/)) && req.method === 'POST') {
                 const set = store.table('sys_remote_update_set').get(m[2])
                 if (!set) return notFound()
-                if (m[1] === 'preview') store.update('sys_remote_update_set', set.sys_id, { state: 'previewed' })
+                if (m[1] === 'preview') store.update('sys_remote_update_set', set.sys_id, { state: 'previewed' }), own.previewProblems(store, set)
                 else if (set.state !== 'previewed' && p.get('force_commit') !== 'true') return send(400, { error: { message: 'Preview the update set before committing it' } })
                 else commitSet(store, set)
                 return send(200, { result: progress(store, set.sys_id) })
@@ -661,6 +734,9 @@ export function startMock({ port = 0 } = {}) {
                 const body = rows.map((r) => `<${m[1]}${p.has('UNL') ? ' action="INSERT_OR_UPDATE"' : ''}>${Object.entries(r).map(([k, v]) => `<${k}>${esc(v)}</${k}>`).join('')}</${m[1]}>`).join('')
                 return send(200, p.has('UNL') ? `<?xml version="1.0" encoding="UTF-8"?><unload unload_date="${stamp()}">${body}</unload>` : `<?xml version="1.0" encoding="UTF-8"?><xml>${body}</xml>`)
             }
+            if ((m = path.match(/^\/api\/now\/ui\/meta\/([a-z0-9_]+)$/))) return send(200, { result: own.meta(store, m[1]) })
+            const answer = own.scripted(store, req.method, path, raw.length ? json() : {}, { runScript, makeGlideRecord })
+            if (answer) return send(...answer)
             send(400, { error: { message: 'Requested URI does not represent any resource' }, status: 'failure' })
         } catch (e) {
             send(500, { error: { message: e.message }, status: 'failure' })

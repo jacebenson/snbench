@@ -13,7 +13,7 @@ function instance(c, answer) {
     const api = { sys_id: '1'.repeat(32), base_uri: `/api/2317884/${c.api}`, active: 'true' }, op = { sys_id: '2'.repeat(32) }, set = { sys_id: '3'.repeat(32) }
     return {
         one: async (table) => ({ sys_ws_definition: api, sys_update_set: set })[table] || null,
-        query: async (table) => table === 'sys_ws_operation' ? [op] : table === 'sys_update_xml' ? [{ name: `sys_ws_definition_${api.sys_id}` }, { name: `sys_ws_operation_${op.sys_id}` }] : [],
+        query: async (table) => table === 'sys_ws_operation' ? [op] : table === 'sys_update_xml' ? [{ name: `sys_ws_definition_${api.sys_id}` }, { name: `sys_ws_operation_${op.sys_id}` }] : table === 'sys_update_set' ? [set] : [],
         async req(method, path) {
             assert.equal(method, 'GET'); assert.ok(path.startsWith(`${api.base_uri}/building/`), path)
             const b = c.buildings.find(x => x.name === decodeURIComponent(path.split('/').pop()))
