@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { connect } from '../lib/sn.mjs'
-import { findLanes, takeLanes } from '../lib/lanes.mjs'
+import { findLanes, takeLanes, releaseLane } from '../lib/lanes.mjs'
 import { runTask, taskLocks, withLocks } from '../lib/run.mjs'
 
 if (existsSync('.env')) process.loadEnvFile('.env')
@@ -21,12 +21,16 @@ const tries = [{ what: 'oracle', track: 'oracle', score: 1, task }, { what: 'nop
     ...(task.shortcuts || []).map((s) => ({ what: s.what, track: 'oracle', score: s.score ?? 0, task: { ...task, solve: s.solve } }))]
     .filter((t) => !opts.only || t.what.toLowerCase().includes(opts.only.toLowerCase()))
 const sn = await connect()
-const [lane] = await takeLanes(await findLanes(sn, process.env), 1, { log: console.log })
+const lanes = await findLanes(sn, process.env)
 const root = mkdtempSync(join(tmpdir(), 'snbench-prove-'))
 let wrong = 0
 for (let n = 1; n <= Number(opts.times); n++) for (const t of tries) {
     const started = Date.now()
-    const rec = await withLocks(taskLocks(task, lane), () => runTask(sn, t.task, { track: t.track, root, attempt: n, lane }))
+    // The locks first, then a lane, so a ticket waiting its turn does not keep a lane from another.
+    const rec = await withLocks(taskLocks(task, true), async () => {
+        const [lane] = await takeLanes(lanes, 1, { log: console.log })
+        try { return await runTask(sn, t.task, { track: t.track, root, attempt: n, lane }) } finally { releaseLane(lane) }
+    })
     const ok = !rec.error && Math.abs((rec.score ?? 0) - t.score) < 0.005 && !rec.teardown_errors.length
     if (!ok) wrong++
     console.log(`${ok ? 'ok   ' : 'WRONG'} ${t.what}: scored ${rec.score ?? 'nothing'}, should be ${t.score} (${Math.round((Date.now() - started) / 1000)}s)${rec.error ? `\n      error: ${rec.error}` : ''}`)
