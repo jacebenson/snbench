@@ -39,7 +39,7 @@ and lane update set. nex was not run on Fable 5.2. The v1 results are in [RESULT
 | sn | **36.8** (11) | **44.3** (9) | **56.8** (15) | **51.9** (15) |
 | nex | **33.5** (8) | **49.2** (14) | **55.8** (15) | not run |
 | onlyflows | **33.4** (11) | **37.2** (11) | **49.5** (18) | **52.5** (18) |
-| snu | **33.5** (9) | **39.4** (11) | **39.2** (8) | **43.9** (11) |
+| snu | **35.1** (10) | **39.4** (11) | **39.2** (8) | **43.9** (11) |
 | now-sdk | **21.9** (5) | **27.3** (4) | **33.3** (5) | **34.4** (7) |
 
 Score, with full-credit attempts out of 60 in brackets.
@@ -52,8 +52,8 @@ Score, with full-credit attempts out of 60 in brackets.
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1 | jsn | **53.0** | 18 | 42 | 0 | 53.0 | 91 | 0.02 |
 | 2 | sn | **36.8** | 11 | 32 | 2 | 39.3 | 106 | 0.04 |
-| 3 | nex | **33.5** | 8 | 35 | 10 | 44.2 | 140 | 0.03 |
-| 4 | snu | **33.5** | 9 | 33 | 6 | 40.4 | 107 | 0.03 |
+| 3 | snu | **35.1** | 10 | 34 | 6 | 42.0 | 107 | 0.03 |
+| 4 | nex | **33.5** | 8 | 35 | 10 | 44.2 | 140 | 0.03 |
 | 5 | onlyflows | **33.4** | 11 | 27 | 0 | 33.4 | 70 | 0.03 |
 | 6 | now-sdk | **21.9** | 5 | 30 | 18 | 36.8 | 134 | 0.04 |
 
@@ -96,7 +96,7 @@ Score, with full-credit attempts out of 60 in brackets.
 | jsn / Haiku 5.5 | 60 | 1 | 53.0 | 18.7 | 39.0k | 8.1k | 897.6k | 0.02 | 1.16 | 91 | 154 |
 | sn / Haiku 5.5 | 60 | 11 | 36.8 | 22.1 | 44.1k | 10.8k | 1.21M | 0.04 | 2.10 | 106 | 167 |
 | onlyflows / Haiku 5.5 | 60 | 4 | 33.4 | 24.5 | 52.8k | 10.8k | 875.0k | 0.03 | 2.03 | 70 | 129 |
-| snu / Haiku 5.5 | 60 | 0 | 33.5 | 24.6 | 49.6k | 11.4k | 1.21M | 0.03 | 1.74 | 107 | 167 |
+| snu / Haiku 5.5 | 60 | 0 | 35.1 | 24.6 | 49.6k | 11.4k | 1.21M | 0.03 | 1.74 | 107 | 167 |
 | now-sdk / Haiku 5.5 | 60 | 1 | 21.9 | 21.6 | 53.0k | 14.9k | 1.14M | 0.04 | 2.51 | 134 | 200 |
 | nex / Haiku 5.5 | 60 | 3 | 33.5 | 26.0 | 50.6k | 11.5k | 1.26M | 0.03 | 1.86 | 140 | 202 |
 | jsn / Sonnet 5.5 | 60 | 0 | 69.1 | 14.6 | 21.2k | 2.9k | 563.8k | 0.16 | 9.67 | 66 | 132 |
@@ -274,7 +274,7 @@ Each cell is the ticket's mean credit over three attempts, as a percentage.
 | scoped-app-fix | 67 | 67 | 100 | 67 | 100 | 0 |
 | scripted-rest | 100 | 67 | 100 | 17 | 8 | 25 |
 | ship-reviewed-fix | 79 | 0 | 0 | 0 | 8 | 86 |
-| ui-policy | 100 | 86 | 100 | 67 | 57 | 100 |
+| ui-policy | 100 | 86 | 100 | 100 | 57 | 100 |
 
 **Sonnet 5.5**
 
@@ -381,6 +381,11 @@ On each of them some attempts met every required check and none met every option
   attachment, ordered a catalog item or ran another script's code counts as a write. The guard columns were
   counted again from the transcripts by the same command: a refused write that shared a shell chain with a read
   had been counted as given up when its retry went through, and the adapters' guard texts had grown since the run.
+- One attempt regraded on 20 Dec 2026. SN Utils on Haiku answered `ui-policy` correctly on its third attempt but wrote
+  the policy's sys_id after its name, and the check wanted the name alone, so the attempt scored 0. The check now takes
+  the name with more beside it, as long as none of the ticket's other policies is named. The attempt scores 1, and SN
+  Utils on Haiku goes from 33.5 to 35.1, from fourth to third. All 69 stored answers to the ticket were graded again
+  with the new check and no other result changed.
 - Two table UI policies an agent added on `sc_req_item` and `sc_task` in an earlier run were still on the
   instance, and one Haiku attempt at `catalog-task-leak` copied them instead of fixing the catalog policy. The
   ticket's teardown now sweeps table UI policies too.
