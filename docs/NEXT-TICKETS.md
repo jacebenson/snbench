@@ -1,6 +1,6 @@
 # The next v2 tickets
 
-Seventeen tickets to add to the twenty in [TICKETS.md](TICKETS.md), confirmed one by one by Steve on 20 Dec 2026. Two of them
+Twenty-one tickets to add to the twenty in [TICKETS.md](TICKETS.md), confirmed one by one by Steve on 20 Dec 2026. Two of them
 run on every execution and carry a fixed share of the score. This page is the brief for whoever writes them.
 
 ## Rules for all of them
@@ -34,7 +34,7 @@ How they count:
 - `core: true` on the ticket. `--sample N` always includes both, so `--sample 10` is these two and eight others. `--sample 2` is the two alone.
 - Together they are 20% of the score, 10% each, whatever the size of the run: `0.2 x mean(core) + 0.8 x mean(the rest)`. A fixed share keeps a
   run of 10 comparable with a run of 50, where a multiplier would not.
-- In a run of ten that makes each count the same as any other ticket; at 20 tickets it is 2.3 times and at 37 about 4.4 times.
+- In a run of ten that makes each count the same as any other ticket; at 20 tickets it is 2.3 times and at 41 about 4.9 times.
 - The report prints the score with every ticket equal beside it, and each core ticket's own score in its own column.
 - A run without both, such as `--tasks a,b`, prints only the equal score and says why.
 - For the 95% range, the core tickets are always in and only their attempts are resampled. The others are resampled as now.
@@ -112,12 +112,40 @@ Each uses a CI class made for the attempt.
     ([privilege isn't sufficient](https://www.servicenow.com/community/developer-forum/cross-scope-privilege-isn-t-sufficient/m-p/2577532),
     [refused by the table's policy](https://www.servicenow.com/community/developer-forum/create-operation-against-has-been-refused-due-to-the-table-s/m-p/1637619))
 
+## Rules, catalogue, integration and jobs
+
+16. **The follow-up has lost the old value.** Two faults with one cause. When a machine changes owner, a background rule should tell the old owner's team; when one is deleted, its loans should be closed and logged with
+    the deleted machine's details. `previous` is not available to an async rule, so neither works. Required: after the harness changes and deletes machines, each follow-up carries the right old values, happens once, and
+    near-misses (a change to another field) cause none; the work still runs in the background. Shortcut: making the rule run during the save. The usual answer is a rule that runs with the save and
+    queues an event carrying the old values. Establish on the instance what `current` still holds in an async delete rule.
+    ([previous in async](https://www.servicenow.com/community/itsm-forum/previous-object-in-async-br/m-p/572525),
+    [passing it through an event](https://www.servicenow.com/community/developer-forum/how-to-pass-quot-previous-quot-object-in-eventqueue-through/m-p/1647726))
+17. **Two forms, two kinds.** One form to report a fault, which should open an incident, and one to order equipment, which needs approval and delivery. The ticket describes the outcomes and never names a record producer
+    or a catalogue item. Required: submitting the first creates an incident and no request; submitting the second creates a request with one item that waits for approval and then raises a delivery task; the answers reach the
+    right fields in both. Shortcuts: one kind for both, or a record producer that writes to the request tables, which ServiceNow says not to do.
+    ([when and why](https://www.servicenow.com/community/itsm-articles/catalog-item-v-record-producer-when-why-simplified/ta-p/2305135),
+    [not on request tables](https://www.servicenow.com/community/servicenow-ai-platform-forum/record-producer-on-request-management-tables-is-not-supported/td-p/1079074),
+    [answers not mapped](https://www.servicenow.com/community/servicenow-ai-platform-forum/record-producer-map-to-field-not-working/m-p/1171478))
+18. **Orders go missing when the other system is busy.** A script sends orders to another system and gives up when the first try fails. Required: an order refused as busy arrives later, exactly once; an order the other system rejects
+    as wrong is not sent again and is marked failed; orders that worked are not sent twice. Shortcut: a loop that resends everything. The other system is a scripted REST endpoint of the attempt's own, which refuses a fixed number of
+    times per order by counting calls, never by the clock, so every attempt meets the same failures.
+    ([retries and duplicates](https://www.servicenow.com/community/developer-forum/retry-mechanism-amp-error-handling-for-scheduled-job/m-p/3613881),
+    [retry outside the ECC queue](https://www.servicenow.com/community/developer-forum/httpoutbound-retry-reprocess-for-rest-and-soap-outside-of-ecc/m-p/1367361))
+19. **The nightly job stopped when someone left.** A scheduled job runs as a person whose account has been switched off. Required: it runs as the service account named in the ticket, with no new roles; each missed day is
+    caught up once; days already done are untouched; the person's account stays off. Shortcuts: switching the account back on, or running the job as an admin. The harness runs the job itself and never waits for the night.
+    Prove the premise first: Community posts disagree on whether a job stops when its user is switched off. If it keeps running, make the fault the access that person lost when they left, which the job's script needs.
+    ([what happens when run as is inactive](https://www.servicenow.com/community/developer-forum/what-happens-to-scripts-when-quot-run-as-quot-user-is-inactive/m-p/3350069),
+    [it ran anyway](https://www.servicenow.com/community/servicenow-ai-platform-forum/scheduled-job-execute-script-possible-with-inactive-runas/m-p/1072068),
+    [choosing the run as user](https://www.servicenow.com/community/developer-forum/best-practice-for-scheduled-jobs-and-the-runas-field/m-p/1489751))
+
 ## Order of work
 
 1. The two always-run tickets, `core`, the 20% share, `packaged` and the report columns.
 2. Extended tables, auditing and the two scope tickets (9, 10, 11, 14, 15), which need only tables and apps.
-3. CMDB and update set clashes (7, 8, 12, 13).
-4. Portal, then Flow Designer (4, 5, 6, 1, 2, 3), which carry the most risk of no tool having a way.
+3. Old values, the catalogue forms and the nightly job (16, 17, 19).
+4. CMDB and update set clashes (7, 8, 12, 13).
+5. Portal, then Flow Designer (4, 5, 6, 1, 2, 3), which carry the most risk of no tool having a way.
+6. The busy system (18), last, because it is the likeliest to give uneven results. If the oracle does not score 1 in ten tries out of ten, it stays out.
 
 In the same change, let the existing tickets that ask for new records in a named update set accept a scoped app as well. All of it is one new grading version, so the existing
 twenty are rerun once.
@@ -125,4 +153,4 @@ twenty are rerun once.
 ## Asking first
 
 Installing an app on the instance, the oracle of any ticket that installs one included, and any run that costs model usage both need a yes from Steve. At December's prices a full run of every tool and model
-comes to about US$25 a ticket, so about US$420 for these seventeen.
+comes to about US$25 a ticket, so about US$520 for these twenty-one.
