@@ -12,8 +12,8 @@ audit of jsn on 6 Dec 2026: flow executions read against the clock, and a UI pol
 On 11 Dec 2026 Steve took process work out: a ticket asks for engineering (build, configure,
 debug, deploy), never for working incidents, offboarding a person or moving a change request.
 Four tickets were parked for it and four engineering ones took their places, and release night
-lost its change record. The suite holds 20 tickets and is to grow towards 50, harder ones first (Steve, 20 Dec 2026);
-[NEXT-TICKETS.md](NEXT-TICKETS.md) has the next twenty-nine; `--sample 10` runs ten of them (see the README). A ticket that leaves it is parked: its file and tests stay, and it is out of `index.mjs`. The original 48
+lost its change record. The suite holds 20 tickets and is to grow to exactly 50, harder ones first (Steve, 20 Dec 2026);
+[NEXT-TICKETS.md](NEXT-TICKETS.md) has the other thirty; `--sample 10` runs ten of them (see the README). A ticket that leaves it is parked: its file and tests stay, and it is out of `index.mjs`. The original 48
 tasks stay under `tasks/v1/` as the diagnostic layer: every v2 check names in `cap` the v1
 task whose capability it exercises. v2 has been the default since 11 Dec 2026;
 scores between versions are not directly comparable.

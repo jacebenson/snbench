@@ -1,6 +1,6 @@
 # The next v2 tickets
 
-Twenty-nine tickets to add to the twenty in [TICKETS.md](TICKETS.md), confirmed one by one by Steve on 20 Dec 2026. Two of them
+Thirty tickets to add to the twenty in [TICKETS.md](TICKETS.md), which makes exactly 50, confirmed one by one by Steve on 20 Dec 2026. Two of them
 run on every execution and carry a fixed share of the score. This page is the brief for whoever writes them.
 
 ## Rules for all of them
@@ -34,7 +34,7 @@ How they count:
 - `core: true` on the ticket. `--sample N` always includes both, so `--sample 10` is these two and eight others. `--sample 2` is the two alone.
 - Together they are 20% of the score, 10% each, whatever the size of the run: `0.2 x mean(core) + 0.8 x mean(the rest)`. A fixed share keeps a
   run of 10 comparable with a run of 50, where a multiplier would not.
-- In a run of ten that makes each count the same as any other ticket; at 20 tickets it is 2.3 times and at 49 about 5.9 times.
+- In a run of ten that makes each count the same as any other ticket; at 20 tickets it is 2.3 times and at 50 about 6 times.
 - The report prints the score with every ticket equal beside it, and each core ticket's own score in its own column.
 - A run without both, such as `--tasks a,b`, prints only the equal score and says why.
 - For the 95% range, the core tickets are always in and only their attempts are resampled. The others are resampled as now.
@@ -179,11 +179,26 @@ long it takes. Both hold a new `inbound-email` lock, since one attempt's flow co
     ([copying to a catalog task](https://www.servicenow.com/community/servicenow-ai-platform-forum/copy-attachments-from-ritm-to-sc-task/m-p/2818501),
     [keeping both in step](https://www.servicenow.com/community/itsm-articles/sync-attachment-between-ritm-sc-req-item-and-catalogtask-sc-task/ta-p/2307763))
 
+## Clean-up
+
+28. **The clean-up deletes the wrong loans.** A table cleaner rule (`sys_auto_flush`) should remove loans 90 days after they were returned, with their line items. It is off, because last time it took the wrong ones. It counts from the created
+    date, has 90 in a field that means seconds, ignores loans on legal hold, leaves the line items behind, and reaches a child table of long-term loans that must be kept. Required: after the cleaner runs, the old returned loans and
+    their line items are gone; loans on hold, recent loans and long-term loans are all there with their line items; the rule is on; no other clean-up rule changed. Shortcuts: a delete script in place of the rule, or a delete
+    business rule for the line items, which the cleaner never fires.
+    - The rule has a `Cascade delete` option that also removes records referring to the deleted ones. Establish whether it respects the reference field's own delete rule, and whether a rule on a parent table takes child
+      table rows as expected.
+    - Prove first that the cleaner can be started on demand for one rule. It runs about once an hour, and starting the whole job early would run every other rule on the instance. If it can't be done safely, go back to Steve for
+      another fiftieth and do not build a ticket that waits an hour.
+    - The seeded rule stays off until the agent turns it on, and only ever names the attempt's own table.
+    ([how rules are run](https://www.servicenow.com/community/servicenow-ai-platform-forum/how-table-cleaner-scheduled-job-works-to-execute-sys-auto-flush/m-p/1191082),
+    [not working on a custom table](https://www.servicenow.com/community/servicenow-ai-platform-forum/table-cleaner-is-not-working-on-custom-table/m-p/3137683),
+    [limits](https://www.servicenow.com/docs/r/platform-administration/deleting-records.html))
+
 ## Order of work
 
 1. The two always-run tickets, `core`, the 20% share, `packaged` and the report columns.
 2. Extended tables, auditing and the two scope tickets (9, 10, 11, 14, 15), which need only tables and apps.
-3. Old values, the catalogue forms and the nightly job (16, 17, 19), then data rules, the admin-only script, dates, pickers and attachments (22, 23, 24, 26, 27).
+3. Old values, the catalogue forms and the nightly job (16, 17, 19), then data rules, the admin-only script, dates, pickers, attachments and the clean-up rule (22, 23, 24, 26, 27, 28).
 4. CMDB and update set clashes (7, 8, 12, 13).
 5. Email replies (20), then portal (4, 5, 6), then Flow Designer (1, 2, 3, 21), which carries the most risk of no tool having a way.
 6. The password (25) and the busy system (18), which share a stand-in endpoint. The busy system comes last, because it is the likeliest to give uneven results. If the oracle does not score 1 in ten tries out of ten, it stays out.
@@ -194,4 +209,4 @@ twenty are rerun once.
 ## Asking first
 
 Installing an app on the instance, the oracle of any ticket that installs one included, and any run that costs model usage both need a yes from Steve. At December's prices a full run of every tool and model
-comes to about US$25 a ticket, so about US$715 for these twenty-nine.
+comes to about US$25 a ticket, so about US$740 for these thirty.
