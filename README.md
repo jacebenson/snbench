@@ -225,6 +225,7 @@ how to reach the tool and where its help is, and nothing about how to do the tas
 | `now-sdk` | [ServiceNow SDK CLI](https://www.npmjs.com/package/@servicenow/sdk) | `now-sdk explain`, the Fluent SDK reference only |
 | `sn` | [servicenow-cli](https://github.com/tehubersheezy/servicenow-cli) (Rust) | none; `apisearch` reads the instance's REST API specs |
 | `onlyflows` | [OnlyFlows ServiceNow MCP](https://github.com/onlyflowstech/servicenow-mcp) | none |
+| `nowaikit` | [NowAIKit ServiceNow MCP](https://github.com/aartiq/nowaikit) | none |
 | `mcp-template` | a starting point for an MCP server | - |
 
 Each tool is signed in once, as `SNB_USER`, under its default profile; the `setup` line in
@@ -243,6 +244,10 @@ sign-in changes.
 The onlyflows server refuses audit and journal tables, update set payloads and ATF runs
 until its policy names them. Its `mcp.json` names them all, so it reaches what the other
 tools reach as an admin. It runs ATF suites through Cloud Runner only.
+
+The nowaikit server asks a person to confirm each delete and each background script called by its own
+name, and has no setting to turn that off. Nobody answers in an unattended run, so those calls come back
+cancelled, as they would for anyone running it that way. The same call through its `run_tool` is not asked about.
 
 ## What a result records
 
