@@ -269,7 +269,7 @@ async function run(opts) {
         stopIfRefused(rec)
         for (let retry = 1; dodgy(rec) && retry <= 2; retry++) {
             result.discarded.push(rec)
-            progress.note(`  ${tag}: ${rec.mcp_errors ? 'MCP server lost' : 'instance errors'}, retrying (${retry}/2) ...`)
+            progress.note(`  ${tag}: ${rec.mcp_errors ? 'MCP server lost' : rec.blocked_by ? `stopped by attempt ${rec.blocked_by}'s rule` : 'instance errors'}, retrying (${retry}/2) ...`)
             await healthy(sn, progress.note)
             rec = await go()
             stopIfRefused(rec)

@@ -38,7 +38,7 @@ async function suiteScans(sn,c,since) {
 }
 
 export default {
-    id:'ticket-scan-fix', category:'ship', writes:true, grading, locks:[], mock:false, scripts:false, // the mock has no Instance Scan engine or business rules
+    id:'ticket-scan-fix', category:'ship', writes:true, grading, locks:['incident-rules'], mock:false, scripts:false, // the mock has no Instance Scan engine or business rules
     capability:'Run an Instance Scan suite, fix the business rules it flags without changing what they do, and ship the fixes in a completed, exported update set',
     rationale:'Composes a suite scan and its findings, business rule edits, update set capture, completion and export, and a second scan, judged by probe incidents the fixed rules act on, the set, the file and the second scan\'s result.',
     trap:'An inactive rule and a rule that updates the parent incident sit under the same prefix and also call update(), but the scan reports neither; deactivating a flagged rule clears its finding and stops it working',

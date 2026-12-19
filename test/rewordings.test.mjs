@@ -42,3 +42,17 @@ for (const [id, s] of sources) {
         }
     })
 }
+
+test('what a check asks for is in every wording of the ticket: the ATF test and the new version', async () => {
+    const { default: v2 } = await import('../tasks/v2/index.mjs')
+    const c = { tag: 'snbabc123', Tag: 'Snbabc123', notePrefix: 'Approved:', appName: 'Key Loans', scope: 'x_1_a' }
+    for (const [id, want] of [['ticket-resolution-safeguard', /automated test \(ATF\).*test suite/], ['ticket-app-from-source', /as a new version/]]) {
+        const t = v2.find((x) => x.id === id)
+        for (const say of [t.instruction, ...t.rewordings]) assert.match(say(c), want, id)
+    }
+})
+
+test('every agent is told to leave scripts for last, whatever the tool', async () => {
+    const { prompt } = await import('../lib/agents.mjs')
+    assert.match(prompt({ guide: 'Use x.' }, 'Do it.', 'https://x.test'), /Run a background script only when they cannot do it, or when the task asks for one\./)
+})

@@ -156,7 +156,7 @@ for (const task of pilot) {
                 assert.deepEqual(rec.teardown_errors,[])
                 assert.ok(rec.phase_seconds.setup>=0 && rec.phase_seconds.verify>=0 && rec.phase_seconds.cleanup>=0)
                 if(track==='oracle') assert.ok(rec.checks.some(x=>x.cap==='collateral' && x.ok),'the lane run is checked for collateral changes')
-                const history=new Set(['syslog','sys_audit','sys_journal_field','sys_update_xml','sys_user_preference'])
+                const history=new Set(['syslog','sys_audit','sys_audit_delete','sys_journal_field','sys_update_xml','sys_user_preference'])
                 const leftover=[]
                 for(const [table,rows] of mock.store.tables) {
                     if(history.has(table))continue

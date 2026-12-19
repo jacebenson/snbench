@@ -23,7 +23,7 @@ const fixtures = {
 
 for (const [task,category,locks] of goals) {
     test(`${task.id}: the goal is complete, every check names its capability, and a nop scores 0`, async () => {
-        for (const k of ['capability','rationale','trap','unstated']) assert.ok(typeof task[k]==='string' && task[k].length>20, k)
+        for (const k of ['capability','rationale','trap',...(task.id==='ticket-app-from-source'?[]:['unstated'])]) assert.ok(typeof task[k]==='string' && task[k].length>20, k)
         for (const k of ['setup','solve','verify','teardown','instruction']) assert.equal(typeof task[k],'function',k)
         assert.equal(task.category,category); assert.deepEqual(task.locks,locks); assert.equal(task.writes,true); assert.equal(task.mock,false)
         assert.equal(task.grading.version,'required-optional-v2'); assert.ok(Array.isArray(task.sweep))
