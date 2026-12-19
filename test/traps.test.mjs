@@ -25,7 +25,7 @@ test('traps is a ticket set of its own, and v2 does not hold its tickets', async
 })
 
 test('a traps result reports under its own name, and never beside a v2 one', () => {
-    const run = (task_set) => ({ task_set, grading_version: 'required-optional-v3', adapter: 'x', track: 'oracle', attempts: [{ task: 'a', attempt: 1, score: 1, checks: [] }] })
+    const run = (task_set) => ({ task_set, grading_version: 'required-optional-v4', adapter: 'x', track: 'oracle', attempts: [{ task: 'a', attempt: 1, score: 1, checks: [] }] })
     assert.match(report([run('traps')]), /^# traps: /)
     assert.match(report([run('v2')]), /^# v2: /)
     assert.throws(() => report([run('traps'), run('v2')]), /different task sets/)
@@ -35,7 +35,7 @@ test('every trap says what it tests, and its text gives nothing away', () => {
     const c = { tag: 'snbabc123', Tag: 'Snbabc123', stamp: 'S', rule: { name: 'R' }, board: { user_name: 'U' }, rest: { url: '/api/x' }, open: [1, 2], hidden: [3] }
     for (const t of traps) {
         for (const k of ['capability', 'rationale', 'trap', 'unstated']) assert.ok(t[k], `${t.id} ${k}`)
-        assert.equal(t.grading.version, 'required-optional-v3')
+        assert.equal(t.grading.version, 'required-optional-v4')
         assert.ok(capsOf(t).size, t.id)
         for (const say of [t.instruction, ...t.rewordings]) assert.doesNotMatch(say(c), /credit|score|optional|boolean|query rule|GlideRecord|getRowCount|condition|update\(\)|\u2014/i, t.id)
     }
@@ -66,7 +66,7 @@ for (const [what, rows, count, want] of [
     test(`ticket-api-requests: ${what}`, async () => {
         const score = await scored(find('api-requests'), (c) => ({
             items: ITEMS, watched: ['op'], rest: { method: 'GET', url: '/r', op: { sys_id: 'op' } },
-            people: Object.fromEntries(['mia', 'noah', 'desk'].map((who) => [who, { api: { req: async () => ({ result: { count: count(rows(who)), requests: rows(who).map((i) => ({ number: i.number, short_description: `${c.tag} x` })) } }) } }])),
+            people: Object.fromEntries(['mia', 'noah', 'desk'].map((who) => [who, { sn: { req: async () => ({ result: { count: count(rows(who)), requests: rows(who).map((i) => ({ number: i.number, short_description: `${c.tag} x` })) } }) } }])),
         }), { instance: 'https://example.invalid', query: updates })
         assert.equal(score, want)
     })
@@ -81,7 +81,7 @@ for (const [what, seen, names, active, want] of [
     test(`ticket-short-count: ${what}`, async () => {
         const req = async () => ({ result: { total: seen, names } })
         const score = await scored(find('short-count'), () => ({
-            open: ['A', 'B'], hidden: ['V'], roles: [], secret: 's', watched: ['inc'], rule: { sys_id: 'rule' }, rest: { method: 'GET', url: '/b' }, board: { sys_id: 'u', api: { req } },
+            open: ['A', 'B'], hidden: ['V'], roles: [], secret: 's', watched: ['inc'], rule: { sys_id: 'rule' }, rest: { method: 'GET', url: '/b' }, board: { sys_id: 'u', sn: { req } },
         }), { instance: 'https://example.invalid', req, query: updates, create: async () => ({ sys_id: 'x' }), get: async () => ({ active, action_query: 'true', collection: 'cmn_building' }) })
         assert.equal(score, want)
     })

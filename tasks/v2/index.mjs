@@ -21,6 +21,13 @@ import scopedAppFix from './scoped-app-fix.mjs'
 import scriptedRest from './scripted-rest.mjs'
 import flowHealth from './flow-health.mjs'
 import uiPolicy from './ui-policy.mjs'
+import updateSet from './update-set.mjs'
+import scopedApp from './scoped-app.mjs'
+import childTable from './child-table.mjs'
+import wrongClass from './wrong-class.mjs'
+import childAudit from './child-audit.mjs'
+import appToApp from './app-to-app.mjs'
+import tableAccess from './table-access.mjs'
 
 const PEOPLE = ['beth.anglin','david.loo','abel.tuter','fred.luddy']
 // Edits the short description as a colleague, impersonated for that one update; with no colleague to hand (the mock), as the harness user.
@@ -274,9 +281,11 @@ const safeguard = {
     sweep:[['sys_script','name'],['incident','short_description'],['sys_atf_test','name'],['sys_atf_test_suite','name'],['sys_update_set','name']],
 }
 
-// Four families: run the platform, build and ship through update sets, deliver an app, investigate. At most 20 tickets
-// (Steve, 6 Dec 2026), and engineering work only: working tickets, offboarding and change records are out (Steve, 11 Dec 2026).
+// Four families: run the platform, build and ship through update sets, deliver an app, investigate. The suite is growing to
+// 50 tickets (Steve, 20 Dec 2026; docs/NEXT-TICKETS.md), and engineering work only: working tickets, offboarding and change records are out (Steve, 11 Dec 2026).
 // Parked tickets keep their files and tests and are out of the suite: outage.mjs, licence-true-up.mjs, vendor-app.mjs,
 // leaver.mjs, resolve-workaround.mjs, and the two below (docs/TICKETS.md says why).
-export default [misrouted, groupEmail, importDuplicates, importDamage, catalogLeak, fieldAcl, release, safeguard, recursiveLoop, scriptedRest, parking, keyLoans, releaseNight, scanFix, appSource, scopedAppFix, missingSla, fixScript, flowHealth, uiPolicy]
+// The first two are the core tickets, which every run holds.
+export default [updateSet, scopedApp, misrouted, groupEmail, importDuplicates, importDamage, catalogLeak, fieldAcl, release, safeguard, recursiveLoop, scriptedRest, parking, keyLoans, releaseNight, scanFix, appSource, scopedAppFix, missingSla, fixScript, flowHealth, uiPolicy,
+    childTable, wrongClass, childAudit, appToApp, tableAccess]
 export const parked = [backlog, dispute]

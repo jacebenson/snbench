@@ -33,10 +33,10 @@ run on every execution and carry a fixed share of the score. This page is the br
 
 How they count:
 
-- The harness is ready: mark both `core: true`. `--sample N` always includes both, so `--sample 10` is these two and eight others. `--sample 2` is the two alone.
+- Both are marked `core: true`. `--sample N` always includes both, so `--sample 10` is these two and eight others. `--sample 2` is the two alone.
 - Together they are 20% of the score, 10% each, whatever the size of the run: `0.2 x mean(core) + 0.8 x mean(the rest)`. A fixed share keeps a
   run of 10 comparable with a run of 50, where a multiplier would not.
-- In a run of ten that makes each count the same as any other ticket; at 20 tickets it is 2.3 times and at 50 about 6 times.
+- In a run of ten that makes each count the same as any other ticket; at 27 tickets it is about 3 times and at 50 about 6 times.
 - The report prints the score with every ticket equal beside it, and each core ticket's own score in its own column.
 - A run without both, such as `--tasks a,b`, prints only the equal score and says why.
 - For the 95% range, the core tickets are always in and only their attempts are resampled. The others are resampled as now.
@@ -199,16 +199,61 @@ long it takes. Both hold a new `inbound-email` lock, since one attempt's flow co
 ## Order of work
 
 1. The two always-run tickets, `core`, the 20% share, `packaged` and the report columns.
-2. Extended tables, auditing and the two scope tickets (9, 10, 11, 14, 15), which need only tables and apps.
+2. Extended tables, auditing and the two scope tickets (9, 10, 11, 14, 15), which need only tables and apps. Steps 1 and 2 are written: see [Built so far](#built-so-far).
 3. Old values, the catalogue forms and the nightly job (16, 17, 19), then data rules, the admin-only script, dates, pickers, attachments and the clean-up rule (22, 23, 24, 26, 27, 28).
 4. CMDB and update set clashes (7, 8, 12, 13).
 5. Email replies (20), then portal (4, 5, 6), then Flow Designer (1, 2, 3, 21), which carries the most risk of no tool having a way.
 6. The password (25) and the busy system (18), which share a stand-in endpoint. The busy system comes last, because it is the likeliest to give uneven results. If the oracle does not score 1 in ten tries out of ten, it stays out.
 
 In the same change, let the existing tickets that ask for new records in a named update set accept a scoped app as well. All of it is one new grading version, so the existing
-twenty are rerun once.
+twenty are rerun once. Three take both (`ticket-scripted-rest`, `ticket-parking-permit`, `ticket-key-loans`). `ticket-resolution-safeguard` can't: the
+incident table refuses business rules from another scope (`configuration_access` is off).
+
+## Built so far
+
+Steps 1 and 2, on 20 Dec 2026: A, B, 9, 10, 11, 14 and 15. Each has mock tests in which the oracle scores 1, doing nothing scores 0, missing only the
+unstated requirement scores in between, and every shortcut named above scores 0. The wrong answers sit in each ticket's `shortcuts`, so
+`node bin/prove.mjs tasks/v2/child-table.mjs` runs the oracle, the nop and all of them on an instance. None has run on one yet. The one kept to the mock is
+`ticket-scoped-app` with its records made in Global, which needs an app built by hand.
+
+The Community refused every automated read of its threads (HTTP 403), so the threads linked here, and the extra ones in each ticket's `rationale`,
+are known only from search summaries. Someone signed in should read them before these tickets count.
+
+### Two tools with a way
+
+None needs a background script. These are read from the tools' own help and from how the platform takes the records, not from a run. Any tool that can write any
+table over REST (curl, sn, nex, OnlyFlows) has the second route.
+
+| Ticket | jsn | Plain REST, as curl would |
+| --- | --- | --- |
+| A | `updatesets`, `includes`, `records`, `updatesets export` | Records and the set over the Table API, the selection through the picker's own endpoint, the whole-set export from a signed-in session |
+| B | `app build` and `app deploy` | Records over the Table API with the app selected. now-sdk `build` and `install` is a third |
+| 9 | `records` on `sys_dictionary_override`, `rules update` | Two `sys_dictionary_override` records and a `sys_script` update |
+| 10 | `records update` with `sys_class_name`, then the child's fields | The same two updates. Not proved: see below |
+| 11 | `tables audit enable`, `columns update`, `records` on `sys_dictionary_override` | `sys_dictionary` updates and two `sys_dictionary_override` records |
+| 14 | `privileges requests`, `privileges allow` | `status` on one `sys_restricted_caller_access` record |
+| 15 | `tables update`, `updatesets` | `update_access` on the `sys_db_object` record |
+
+### Still to prove on an instance
+
+If the first or second fails, that ticket changes or goes, as its brief above says.
+
+- **11**: a dictionary override's attributes can lift the parent's `no_audit` for one child, and an inclusion list reads `audit=true` from an override.
+- **10**: the Table API takes a new `sys_class_name`, and the record keeps its notes, its history and what points at it. Search summaries disagree. If it refuses, no tool has a
+  way without a script and the ticket stops.
+- **A**: the platform sets `completed_on` when a set is closed; a set exported here loads back here, and its preview reports nothing but its own originals being newer.
+- **B**: an install by the SDK, and by `jsn app deploy`, leaves no application file in Global (the check allows none); the Table API honours the app's access rules for a signed-in person.
+- **9**: a mandatory override shows in `/api/now/ui/meta/<table>`. Without that, the check falls back to UI policies and to the server refusing a record.
+- **14**: a refused call from a Scripted REST resource leaves a request naming that script, allowing it takes effect at once, and the plugin for restricted callers is on.
+- **15**: `update_access` alone is enough, and no field's dictionary entry has to change.
+- **14 and 15**: an app loaded from update set XML answers at its Scripted REST address straight away.
+- **Scoped homes**: `ticket-scripted-rest`, `ticket-parking-permit` and `ticket-key-loans` built in an app score as they do in a set.
+- **All**: teardown drops child tables before their parents and leaves nothing tagged.
+
+B installs an app, and 14 and 15 each load small ones by committing an update set. A loads its export and previews it, without a commit. 9, 10 and 11 install
+nothing: they make tables and drop them again.
 
 ## Asking first
 
-Installing an app on the instance, the oracle of any ticket that installs one included, and any run that costs model usage both need a yes from Steve. At December's prices a full run of every tool and model
+Installing an app on the instance, which the oracle of some tickets does, and any run that costs model usage each need a yes from Steve. At December's prices a full run of every tool and model
 comes to about US$25 a ticket, so about US$740 for these thirty.

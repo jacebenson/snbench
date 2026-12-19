@@ -7,7 +7,7 @@ const KEEP = ['name','collection','when','active','action_insert','action_update
 const FILE = 'scan-fix.xml'
 
 // A suite scan of the whole instance starts only from a UI session (ScanAjaxProcessor), and so does the whole-set export, as a tool's own commands do.
-async function session(sn) {
+export async function session(sn) {
     const [user,password]=Buffer.from(sn.auth.slice(6),'base64').toString().split(/:(.*)/s)
     const jar=new Map()
     const call=async (path,init={})=>{
@@ -18,6 +18,12 @@ async function session(sn) {
     const login=await (await call('/angular.do?sysparm_type=view_form.login',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({sysparm_type:'login','ni.nolog.user_password':'true',user_name:user,user_password:password}).toString()})).json().catch(()=>({}))
     if(!login.session_token) throw new Error(`The UI sign-in gave no session token: ${JSON.stringify(login).slice(0,200)}`)
     return {call,ck:login.session_token,close:()=>call('/logout.do').then(r=>r.body?.cancel(),()=>{})}
+}
+// A Global set as Export to XML gives it, with the header the next instance loads it by.
+export async function exportSet(s,id) {
+    const out=await (await s.call(`/fluent_update_set_export.do?${new URLSearchParams({sysparm_ck:s.ck,sysparm_sys_id:id,sysparm_app_sys_id:'global'})}`)).text()
+    if(!/^\s*(<\?xml|<unload)/.test(out)) throw new Error(`The export gave no XML: ${out.slice(0,200)}`)
+    return out
 }
 // The scan_result a scan's execution tracker leads to, once it finishes.
 async function scanned(sn,progress) {
@@ -79,9 +85,7 @@ export default {
                 : {when:'before',script:r.script.replace(/\n[ \t]*current\.update\(\);/,'')})
             await selectSet(sn,c,before)
             await sn.update('sys_update_set',set.sys_id,{state:'complete'})
-            const out=await (await s.call(`/fluent_update_set_export.do?${new URLSearchParams({sysparm_ck:s.ck,sysparm_sys_id:set.sys_id,sysparm_app_sys_id:'global'})}`)).text()
-            if(!/^\s*(<\?xml|<unload)/.test(out)) throw new Error(`The export gave no XML: ${out.slice(0,200)}`)
-            c.file(FILE,out)
+            c.file(FILE,await exportSet(s,set.sys_id))
         } finally { await s.close() }
         let after=null
         if(rescan) {

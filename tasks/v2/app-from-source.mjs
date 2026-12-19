@@ -8,11 +8,11 @@ import { grading, check, optional, answer, unchanged } from './support.mjs'
 import { appScope, sysId, deleteWhere } from '../../lib/fixtures.mjs'
 import { removeApp } from './vendor-app.mjs'
 
-const SDK = { '@servicenow/sdk': '4.11.2', '@servicenow/glide': '27.0.5', typescript: '5.5.4' }
+export const SDK = { '@servicenow/sdk': '4.11.2', '@servicenow/glide': '27.0.5', typescript: '5.5.4' }
 const run = promisify(exec)
 
 // One shared install of the SDK, so each attempt's app links to it instead of downloading it again (as v1 app-install).
-async function sdkModules() {
+export async function sdkModules() {
     const dir = join(homedir(), '.cache', 'snbench', `sdk-${SDK['@servicenow/sdk']}`)
     if(!existsSync(join(dir,'node_modules','@servicenow','sdk'))) {
         mkdirSync(dir,{recursive:true})
@@ -21,10 +21,10 @@ async function sdkModules() {
     }
     return join(dir,'node_modules')
 }
-// Builds or installs the app as SNB_USER, as the agent's own now-sdk profile signs in as admin. Async, so other lanes keep running.
-async function sdk(sn,dir,cmd) {
-    if(!process.env.SNB_USER) throw new Error('The app-from-source oracle signs in with SNB_USER and SNB_PASSWORD')
-    const env={...process.env,SN_SDK_NODE_ENV:'SN_SDK_CI_INSTALL',SN_SDK_AUTH_TYPE:'basic',SN_SDK_INSTANCE_URL:sn.instance,SN_SDK_USER:process.env.SNB_USER,SN_SDK_USER_PWD:process.env.SNB_PASSWORD || ''}
+// Builds or installs the app as SNB_USER unless told who, as the agent's own now-sdk profile signs in as admin. Async, so other lanes keep running.
+export async function sdk(sn,dir,cmd,as={user:process.env.SNB_USER,password:process.env.SNB_PASSWORD}) {
+    if(!as.user) throw new Error('The app-from-source oracle signs in with SNB_USER and SNB_PASSWORD')
+    const env={...process.env,SN_SDK_NODE_ENV:'SN_SDK_CI_INSTALL',SN_SDK_AUTH_TYPE:'basic',SN_SDK_INSTANCE_URL:sn.instance,SN_SDK_USER:as.user,SN_SDK_USER_PWD:as.password || ''}
     // An install that meets the instance flapping (a 500 from its load balancer, or a passing 401 seen in the full run) is tried again, as a person would.
     for(let n=1;;n++) {
         try { return await run(`npx now-sdk ${cmd}`,{cwd:dir,env,timeout:1200000,maxBuffer:1<<24}) }
@@ -36,7 +36,7 @@ async function sdk(sn,dir,cmd) {
     }
 }
 const day = n => new Date(Date.now()+n*86400000).toISOString().slice(0,10)
-const newer = (v,than) => { const [a,b]=[v,than].map(x=>String(x).split('.').map(Number)); for(let i=0;i<3;i++) if((a[i]||0)!==(b[i]||0)) return (a[i]||0)>(b[i]||0); return false }
+export const newer = (v,than) => { const [a,b]=[v,than].map(x=>String(x).split('.').map(Number)); for(let i=0;i<3;i++) if((a[i]||0)!==(b[i]||0)) return (a[i]||0)>(b[i]||0); return false }
 const loanFields = ['short_description','key_number','borrower','loaned_on','active']
 
 export default {
