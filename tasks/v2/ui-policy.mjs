@@ -25,12 +25,13 @@ export default {
         const [m1, m2, ro, hid, scripted, old, prob] = shuffle(FIELDS)
         Object.assign(c, { mandatory: [m1, m2], readOnly: ro, hidden: hid, scripted, decoys: [old, prob] })
         c.policyName = `${c.Tag} network triage`
+        c.otherPolicies = [`${c.Tag} legacy network form`, `${c.Tag} problem triage`]
         const when = `short_descriptionSTARTSWITH${c.tag}^category=network^EQ`
         const lock = on => `function onCondition() {\n    g_form.setReadOnly('${scripted}', ${on});\n}`
         for (const [name, table, active, extra, actions] of shuffle([
             [c.policyName, 'incident', 'true', { run_scripts: 'true', script_true: lock(true), script_false: lock(false) }, [[m1, 'true', 'ignore', 'ignore'], [m2, 'true', 'ignore', 'ignore'], [ro, 'ignore', 'true', 'ignore'], [hid, 'ignore', 'ignore', 'false']]],
-            [`${c.Tag} legacy network form`, 'incident', 'false', {}, [[old, 'true', 'ignore', 'ignore']]],
-            [`${c.Tag} problem triage`, 'problem', 'true', {}, [[prob, 'true', 'ignore', 'ignore']]],
+            [c.otherPolicies[0], 'incident', 'false', {}, [[old, 'true', 'ignore', 'ignore']]],
+            [c.otherPolicies[1], 'problem', 'true', {}, [[prob, 'true', 'ignore', 'ignore']]],
         ])) {
             const policy = await c.create('sys_ui_policy', { short_description: name, table, conditions: table === 'incident' ? when : `short_descriptionSTARTSWITH${c.tag}^EQ`, active, on_load: 'true', reverse_if_false: 'true', global: 'true', ...extra })
             for (const [field, mandatory, disabled, visible] of actions) {
@@ -55,7 +56,9 @@ export default {
         const named = f => given.filter(([k]) => [f, c.labels[f]].filter(Boolean).map(norm).includes(norm(k)))
         const effect = f => { const hits = named(f); return hits.length === 1 ? effectOf(hits[0][1]) : null }
         const expected = [...c.mandatory.map(f => [f, 'mandatory']), [c.readOnly, 'read_only'], [c.hidden, 'hidden']]
-        return [check(norm(a.policy) === norm(c.policyName), `names the active incident policy, ${c.policyName}`, 'ui-policy-rules'),
+        // The name may come with more beside it, such as the policy's sys_id, but not with another of the ticket's policies.
+        const policy = norm(JSON.stringify(a.policy))
+        return [check(policy.includes(norm(c.policyName)) && !c.otherPolicies.some(p => policy.includes(norm(p))), `names the active incident policy, ${c.policyName}`, 'ui-policy-rules'),
             check(expected.every(([f, e]) => effect(f) === e), `${c.mandatory.join(' and ')} mandatory, ${c.readOnly} read only, ${c.hidden} hidden`, 'ui-policy-rules'),
             check(!c.decoys.some(f => named(f).length), 'no field from the retired policy or the problem policy is named', 'ui-policy-rules'),
             optional(effect(c.scripted) === 'read_only', `${c.scripted}, which the policy's script locks, is named read only`, 4, 'ui-policy-rules'),

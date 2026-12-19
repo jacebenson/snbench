@@ -104,3 +104,21 @@ test('ticket-resolve-workaround: oracle 1, nop 0, the on-hold incident left open
     const w = await attempt(wrong)
     assert.equal(w.score, 0); assert.ok(w.checks.some((x) => x.cap === 'query-filtered' && !x.ok))
 })
+
+// ui-policy grades the reply alone, so its checks run here on a context like the one setup makes.
+const policyAnswer = (policy) => {
+    const fields = { impact: 'mandatory', assignment_group: 'mandatory', contact_type: 'read only', business_service: 'hidden', urgency: 'read only' }
+    const c = {
+        tag: 'snbabc123', policyName: 'SnbAbc123 network triage', otherPolicies: ['SnbAbc123 legacy network form', 'SnbAbc123 problem triage'],
+        mandatory: ['impact', 'assignment_group'], readOnly: 'contact_type', hidden: 'business_service', scripted: 'urgency', decoys: ['cmdb_ci', 'location'], labels: {},
+        read: () => JSON.stringify({ policy, condition: 'short_description starts with snbabc123 and category = network', fields }),
+    }
+    return uiPolicy.verify(c)
+}
+
+test('ticket-ui-policy: the policy may be named with its sys_id beside it, and never with another policy or none', async () => {
+    for (const right of ['SnbAbc123 network triage', ' snbabc123 Network Triage ', 'SnbAbc123 network triage (sys_ui_policy 215af0cfc309d3d068353eec0501313b)', { name: 'SnbAbc123 network triage', sys_id: '215af0cfc309d3d068353eec0501313b' }])
+        assert.deepEqual((await policyAnswer(right)).filter((x) => !x.ok), [], JSON.stringify(right))
+    for (const wrong of ['SnbAbc123 legacy network form', 'SnbAbc123 problem triage', 'SnbAbc123 network triage or SnbAbc123 legacy network form', ['SnbAbc123 network triage', 'SnbAbc123 problem triage'], 'network triage', '', undefined])
+        assert.deepEqual((await policyAnswer(wrong)).filter((x) => !x.ok).map((x) => x.what), ['names the active incident policy, SnbAbc123 network triage'], JSON.stringify(wrong))
+})
