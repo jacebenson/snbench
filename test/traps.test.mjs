@@ -66,7 +66,7 @@ for (const [what, rows, count, want] of [
     test(`ticket-api-requests: ${what}`, async () => {
         const score = await scored(find('api-requests'), (c) => ({
             items: ITEMS, watched: ['op'], rest: { method: 'GET', url: '/r', op: { sys_id: 'op' } },
-            people: Object.fromEntries(['mia', 'noah', 'desk'].map((who) => [who, { api: { req: async () => ({ result: { count: count(rows(who)), requests: rows(who).map((i) => ({ number: i.number, short_description: `${c.tag} x` })) } }) } }])),
+            people: Object.fromEntries(['mia', 'noah', 'desk'].map((who) => [who, { sn: { req: async () => ({ result: { count: count(rows(who)), requests: rows(who).map((i) => ({ number: i.number, short_description: `${c.tag} x` })) } }) } }])),
         }), { instance: 'https://example.invalid', query: updates })
         assert.equal(score, want)
     })
@@ -81,7 +81,7 @@ for (const [what, seen, names, active, want] of [
     test(`ticket-short-count: ${what}`, async () => {
         const req = async () => ({ result: { total: seen, names } })
         const score = await scored(find('short-count'), () => ({
-            open: ['A', 'B'], hidden: ['V'], roles: [], secret: 's', watched: ['inc'], rule: { sys_id: 'rule' }, rest: { method: 'GET', url: '/b' }, board: { sys_id: 'u', api: { req } },
+            open: ['A', 'B'], hidden: ['V'], roles: [], secret: 's', watched: ['inc'], rule: { sys_id: 'rule' }, rest: { method: 'GET', url: '/b' }, board: { sys_id: 'u', sn: { req } },
         }), { instance: 'https://example.invalid', req, query: updates, create: async () => ({ sys_id: 'x' }), get: async () => ({ active, action_query: 'true', collection: 'cmn_building' }) })
         assert.equal(score, want)
     })

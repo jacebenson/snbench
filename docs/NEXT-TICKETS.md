@@ -212,7 +212,9 @@ incident table refuses business rules from another scope (`configuration_access`
 ## Built so far
 
 Steps 1 and 2, on 20 Dec 2026: A, B, 9, 10, 11, 14 and 15. Each has mock tests in which the oracle scores 1, doing nothing scores 0, missing only the
-unstated requirement scores in between, and every shortcut named above scores 0. None has run on an instance.
+unstated requirement scores in between, and every shortcut named above scores 0. The wrong answers sit in each ticket's `shortcuts`, so
+`node bin/prove.mjs tasks/v2/child-table.mjs` runs the oracle, the nop and all of them on an instance. None has run on one yet. The one kept to the mock is
+`ticket-scoped-app` with its records made in Global, which needs an app built by hand.
 
 The Community refused every automated read of its threads (HTTP 403), so the threads linked here, and the extra ones in each ticket's `rationale`,
 are known only from search summaries. Someone signed in should read them before these tickets count.
@@ -248,7 +250,10 @@ If the first or second fails, that ticket changes or goes, as its brief above sa
 - **Scoped homes**: `ticket-scripted-rest`, `ticket-parking-permit` and `ticket-key-loans` built in an app score as they do in a set.
 - **All**: teardown drops child tables before their parents and leaves nothing tagged.
 
+B installs an app, and 14 and 15 each load small ones by committing an update set. A loads its export and previews it, without a commit. 9, 10 and 11 install
+nothing: they make tables and drop them again.
+
 ## Asking first
 
-Installing an app on the instance, the oracle of any ticket that installs one included, and any run that costs model usage both need a yes from Steve. At December's prices a full run of every tool and model
+Installing an app on the instance, which the oracle of some tickets does, and any run that costs model usage each need a yes from Steve. At December's prices a full run of every tool and model
 comes to about US$25 a ticket, so about US$740 for these thirty.

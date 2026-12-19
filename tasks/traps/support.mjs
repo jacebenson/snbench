@@ -2,7 +2,8 @@
 import { dropSets } from '../../lib/fixtures.mjs'
 import { check, selectSet, selectedSet, updateIds, newUpdates } from '../v2/support.mjs'
 import { forget } from '../v2/release-night.mjs'
-export { person, call } from '../v2/probes.mjs'
+export { call } from '../v2/probes.mjs'
+export { person } from '../v2/seed.mjs'
 
 // A Scripted REST API in Global with one resource, which is how these tickets' code is called: by the ticket's people
 // and by the grader, with no background script.

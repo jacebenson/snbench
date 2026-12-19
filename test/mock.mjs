@@ -249,9 +249,10 @@ function makeGlideRecord(store, insert = (table, row) => store.insert(table, row
         const gr = record(store, table, holder)
         const extra = {
             addQuery(f, op, v) {
-                if (op === undefined) return q.push(f)
-                if (v === undefined) [v, op] = [op, '=']
-                q.push(f + (OPS[op] || op) + v)
+                const term = (f, op, v) => op === undefined ? f : v === undefined ? f + '=' + op : f + (OPS[op] || op) + v
+                const at = q.push(term(f, op, v)) - 1
+                const or = { addOrCondition: (...more) => { q[at] += '^OR' + term(...more); return or } }
+                return or
             },
             addEncodedQuery: (s) => q.push(s),
             addActiveQuery: () => q.push('active=true'),

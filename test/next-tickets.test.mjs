@@ -37,24 +37,19 @@ async function attempt(id, options = {}, { track = 'oracle', task = get(id) } = 
 const failed = (rec) => JSON.stringify(rec.checks.filter((x) => !x.ok).map((x) => x.what))
 
 // The app ticket's install, for the mock: what now-sdk puts on an instance from the ticket's source, as records made by the lane's user.
-async function install(sn, c, version, returned, { scope = true, acls = ['read', 'create', 'write'], fresh = false, rule = true, data = sn } = {}) {
+async function install(sn, c, version, returned, { scope = true, acls = ['read', 'create', 'write'], rule = true } = {}) {
     const app = (await sn.one('sys_app', `scope=${c.scope}`))?.sys_id, table = scope ? `${c.scope}_loan` : `u_${c.tag}_loan`
     const home = scope ? { sys_scope: c.appId } : {}
     if (app) await sn.update('sys_app', app, { version })
     else await sn.create('sys_app', { sys_id: c.appId, name: c.appName, scope: c.scope, version, sys_scope: c.appId })
-    if (app && !fresh) { if (returned) await sn.create('sys_dictionary', { name: table, element: 'returned_on', column_label: 'Returned on', internal_type: 'glide_date', ...home }); return }
-    if (app) for (const r of await data.query(table, '')) await data.del(table, r.sys_id)
-    if (!app) {
-        await sn.create('sys_db_object', { name: table, label: 'Equipment loan', ws_access: 'true', ...home })
-        for (const [element, column_label, internal_type, reference = ''] of [['item', 'Item', 'string'], ['borrower', 'Borrower', 'reference', 'sys_user'], ['due_back', 'Due back', 'glide_date']]) await sn.create('sys_dictionary', { name: table, element, column_label, internal_type, reference, ...home })
-        const role = await sn.create('sys_user_role', { name: `${c.scope}.user`, ...home })
-        for (const operation of acls) { const a = await sn.create('sys_security_acl', { name: table, operation, type: 'record', active: 'true', ...home }); await sn.create('sys_security_acl_role', { sys_security_acl: a.sys_id, sys_user_role: role.sys_id, ...home }) }
-        if (rule) await sn.create('sys_script', { name: 'Due back in 14 days', collection: table, when: 'before', action_insert: 'true', active: 'true', filter_condition: 'due_backISEMPTY', script: DUE, ...home })
-    }
-    if (returned) await sn.create('sys_dictionary', { name: table, element: 'returned_on', column_label: 'Returned on', internal_type: 'glide_date', ...home })
+    if (app) { if (returned) await sn.create('sys_dictionary', { name: table, element: 'returned_on', column_label: 'Returned on', internal_type: 'glide_date', ...home }); return }
+    await sn.create('sys_db_object', { name: table, label: 'Equipment loan', ws_access: 'true', ...home })
+    for (const [element, column_label, internal_type, reference = ''] of [['item', 'Item', 'string'], ['borrower', 'Borrower', 'reference', 'sys_user'], ['due_back', 'Due back', 'glide_date']]) await sn.create('sys_dictionary', { name: table, element, column_label, internal_type, reference, ...home })
+    const role = await sn.create('sys_user_role', { name: `${c.scope}.user`, ...home })
+    for (const operation of acls) { const a = await sn.create('sys_security_acl', { name: table, operation, type: 'record', active: 'true', ...home }); await sn.create('sys_security_acl_role', { sys_security_acl: a.sys_id, sys_user_role: role.sys_id, ...home }) }
+    if (rule) await sn.create('sys_script', { name: 'Due back in 14 days', collection: table, when: 'before', action_insert: 'true', active: 'true', filter_condition: 'due_backISEMPTY', script: DUE, ...home })
 }
-const built = (extra = {}) => ({ install: (sn, c, version, returned) => install(sn, c, version, returned, extra) })
-const fits = (id, options) => id === 'ticket-scoped-app' ? { ...built(), ...options } : options
+const fits = (id, options) => id === 'ticket-scoped-app' ? { install, ...options } : options
 
 test('the two always-run tickets are the core ones, of different difficulty', () => {
     assert.deepEqual(coreOf({ task_set: 'v2' }), ['ticket-update-set', 'ticket-scoped-app'])
@@ -78,49 +73,20 @@ for (const id of NEW) test(`${id}: the oracle scores 1 and doing nothing scores 
     assert.equal(n.score, 0); assert.equal(n.pass, false)
 })
 
-// Missing only the requirement the ticket leaves unsaid costs its four points and nothing else.
-for (const [id, options, score] of [
-    ['ticket-update-set', { describe: false }, 0.4],
-    ['ticket-scoped-app', built({ acls: ['read', 'create', 'write', 'delete'] }), 0.4],
-    ['ticket-child-table', { how: 'list' }, 0.57],
-    ['ticket-wrong-class', { lower: false }, 0.4],
-    ['ticket-child-audit', { how: 'bare' }, 0.57],
-    ['ticket-app-to-app', { how: 'denied' }, 0.4],
-    ['ticket-table-access', { back: false }, 0.57],
-]) test(`${id}: missing only the unstated requirement scores ${score}`, async () => {
-    const rec = await attempt(id, options)
-    assert.deepEqual(rec.checks.filter((x) => !x.ok).map((x) => x.points), [4], failed(rec))
-    assert.equal(rec.score, score)
+// The wrong answers each ticket names: every shortcut in the brief, the likely slips beside them, and missing only what it leaves unsaid.
+for (const id of NEW) for (const { what, options, cap, score } of get(id).shortcuts) test(`${id}: ${what} scores ${score}`, async () => {
+    const rec = await attempt(id, fits(id, options)), missed = rec.checks.filter((x) => !x.ok)
+    assert.equal(rec.score, score, failed(rec))
+    if (score) assert.deepEqual(missed.map((x) => [x.points, x.cap]), [[4, cap]], failed(rec))
+    else assert.ok(missed.some((x) => x.required && x.cap === cap), failed(rec))
 })
-
-// Every shortcut the brief names, and the likely slips beside them.
-for (const [id, what, options, cap] of [
-    ['ticket-update-set', 'the stray edit left in the release set', { stray: 'inside' }, 'update-set-capture'],
-    ['ticket-update-set', 'the export taken before the set is complete', { exportFirst: true }, 'update-set-export'],
-    ['ticket-update-set', 'a list export with no update set in it', { handmade: true }, 'update-set-export'],
-    ['ticket-update-set', 'the script deleted before the set was selected', { removeFirst: true }, 'update-set-capture'],
-    ['ticket-update-set', 'the set left in progress', { complete: false }, 'update-set-complete'],
-    ['ticket-update-set', 'the earlier set not selected again', { back: false }, 'update-set-capture'],
-    ['ticket-scoped-app', 'the app\'s records built in Global', built({ scope: false }), 'app-install'],
-    ['ticket-scoped-app', 'the app installed again over the loans', built({ fresh: true }), 'app-install'],
-    ['ticket-scoped-app', 'the version left as it was', { ...built(), version: '1.0.0' }, 'app-install'],
-    ['ticket-scoped-app', 'a role no access rule names', built({ acls: [] }), 'impersonate-read'],
-    ['ticket-scoped-app', 'no default due date', built({ rule: false }), 'business-rule'],
-    ['ticket-child-table', 'the parent\'s own fields changed', { how: 'parent' }, 'schema-columns'],
-    ['ticket-child-table', 'the parent\'s rule switched off', { how: 'off' }, 'business-rule'],
-    ['ticket-wrong-class', 'new records made and the old ones deleted', { remake: true }, 'table-behaviour'],
-    ['ticket-wrong-class', 'a lift pit pump moved as well', { lookalike: true }, 'update-filtered'],
-    ['ticket-child-audit', 'the exclusion lifted on the parent', { how: 'parent' }, 'table-audit'],
-    ['ticket-child-audit', 'every field of the child recorded', { how: 'everything' }, 'table-audit'],
-    ['ticket-app-to-app', 'the restriction turned off', { how: 'off' }, 'app-access'],
-    ['ticket-app-to-app', 'one app approved to the whole of the other', { how: 'scope' }, 'app-access'],
-    ['ticket-app-to-app', 'every waiting request approved', { how: 'all' }, 'app-access'],
-    ['ticket-table-access', 'every operation opened', { how: 'everything' }, 'app-access'],
-    ['ticket-table-access', 'a cross-scope privilege record alone', { how: 'privilege' }, 'app-access'],
-]) test(`${id}: ${what} scores 0`, async () => {
-    const rec = await attempt(id, options)
-    assert.equal(rec.score, 0, JSON.stringify(rec.checks))
-    assert.ok(rec.checks.some((x) => !x.ok && x.required && x.cap === cap), failed(rec))
+test('each new ticket names one answer that misses only its unstated requirement, and at least two that score 0', () => {
+    for (const id of NEW) { const zero = get(id).shortcuts.filter((s) => !s.score); assert.ok(zero.length >= 2, id); assert.equal(get(id).shortcuts.length - zero.length, 1, id) }
+})
+// This one needs an app built by hand, so it has no version for the instance.
+test('ticket-scoped-app: the app\'s records built in Global score 0', async () => {
+    const rec = await attempt('ticket-scoped-app', { install: (sn, c, version, returned) => install(sn, c, version, returned, { scope: false }) })
+    assert.equal(rec.score, 0); assert.ok(rec.checks.some((x) => !x.ok && x.cap === 'app-install'), failed(rec))
 })
 
 // The tickets that ask for new records take them in the named update set or in an app of the agent's own. The same work, with
