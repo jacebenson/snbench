@@ -398,6 +398,10 @@ or need it to stay put while they run, set `exclusive: 'selection'` and take tur
 other. `npm test` then proves its oracle passes
 and its nop fails on the mock.
 
+A v2 ticket can also list the wrong answers it expects, as `shortcuts: [{ what, solve, score }]`, where `score` is 0 unless it says
+otherwise. `node bin/prove.mjs tasks/v2/my-ticket.mjs` runs the oracle, the nop and every shortcut on the instance, in a lane and under the
+ticket's locks, and says which came out wrong. `tasks/v2/seed.mjs` makes and drops tables and makes people who can sign in.
+
 ## Roadmap
 
 - Difficulty labels taken from measured first-attempt pass rates.
