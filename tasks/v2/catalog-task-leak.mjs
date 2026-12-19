@@ -88,5 +88,7 @@ export default {
         for(const [t,id] of [...c.created].reverse()) await sn.del(t,id)
         if(names.length) await sn.exec(`var names = ${JSON.stringify(names.join(','))};\n['sys_update_xml', 'sys_update_version'].forEach(function (t) { var gr = new GlideRecord(t); gr.addQuery('name', 'IN', names); gr.query(); while (gr.next()) gr.deleteRecord(); });\nreturn 'ok';`)
     },
-    sweep:[['sc_cat_item','name'],['item_option_new_set','title'],['catalog_ui_policy','short_description'],['catalog_script_client','name']],
+    // A table UI policy an agent adds on sc_req_item or sc_task instead often has no name, so only the lane sweep finds it;
+    // left behind, it showed later agents the wrong fix. Its actions go with it (delete cascade).
+    sweep:[['sc_cat_item','name'],['item_option_new_set','title'],['catalog_ui_policy','short_description'],['catalog_script_client','name'],['sys_ui_policy','short_description']],
 }

@@ -242,6 +242,10 @@ test('a script that only calls what the tool made is told from one that wrote', 
     const wrote = out(use('1', 'Write', { file_path: '/tmp/a/make.js', content: "var g = new GlideRecord('sys_script_include'); g.name = 'X'; g.insert();" }), use('2', 'Bash', { command: 'snu run make.js' }))
     assert.equal(scriptsOnlyRead(wrote, ['snu run']), false)
     assert.equal(scriptsOnlyRead(out(use('1', 'Bash', { command: 'snu query x' })), ['snu run']), false)
+    // 13-17 Dec v2 runs: an attachment written, a catalog item ordered, a REST operation's own code run, all by script.
+    for (const js of ["new GlideSysAttachment().write(r, 'fix.xml', 'text/xml', x)", "var c = new sn_sc.CartJS(); c.addToCart(item); c.submitOrder({})",
+        "new sn_sc.CartJS().orderNow(item)", "new GlideScopedEvaluator().evaluateScript(op, 'operation_script', null)"])
+        assert.equal(scriptsOnlyRead(out(use('1', 'Bash', { command: `snu run "${js}"` })), ['snu run']), false, js)
 })
 
 test('a pass marked down for running a script scores 0.10, and the report says so per task', () => {

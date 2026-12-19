@@ -6,7 +6,8 @@ import { fileURLToPath } from 'node:url'
 import { execSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { connect } from '../lib/sn.mjs'
-import { runTask, rand, dodgy, drain } from '../lib/run.mjs'
+import { runTask, rand, dodgy, drain, scriptKept } from '../lib/run.mjs'
+import { scoreTicket } from '../lib/ticket-score.mjs'
 import { setupLanes, findLanes, takeLanes } from '../lib/lanes.mjs'
 import { createWorkers, removeWorkers } from '../lib/workers.mjs'
 import { installTools } from '../lib/adapter-auth.mjs'
@@ -17,7 +18,7 @@ import { fetchCostBasis, applyCostProvenance } from '../lib/pricing.mjs'
 import { report } from '../lib/report.mjs'
 import { progressTable, progressDisplay } from '../lib/progress.mjs'
 import tasks from '../tasks/v1/index.mjs'
-import { taskSet, canonicalTaskSet, resultTaskSet } from '../lib/tasksets.mjs'
+import { taskSet, canonicalTaskSet, resultTaskSet, isTickets } from '../lib/tasksets.mjs'
 import { ticketMean } from '../lib/ticket-report.mjs'
 import { grading as v2Grading } from '../tasks/v2/support.mjs'
 import { parseArms, sample, capsOf, variantOf, armOrder, armPath, compareText } from '../lib/compare.mjs'
@@ -29,11 +30,11 @@ if (existsSync('.env')) process.loadEnvFile('.env')
 
 const USAGE = `snbench ${VERSION}: a benchmark for ServiceNow CLIs and MCP servers
 
-  snbench list [--markdown] [--task-set v1|v2]
+  snbench list [--markdown] [--task-set v1|v2|traps]
   snbench run --adapter <name> [--track agent|oracle|nop] [--model haiku] [--tasks a,b]
               [--category c] [--reads-only] [--attempts 1] [--timeout 900] [--budget 2]
               [--agent claude|opencode] [--agent-cmd "<template>"] [--out results] [--resume results/<run>.json]
-              [--label "what this run tries"] [--task-set v1|v2] [--lanes 1 | --jobs 2] [--cap a,b] [--sample 5 --seed s]
+              [--label "what this run tries"] [--task-set v1|v2|traps] [--lanes 1 | --jobs 2] [--cap a,b] [--sample 5 --seed s]
   snbench compare --arm main=<folder> --arm branch=<folder> [any run option]
   snbench lanes [--count 3]
   snbench find --adapter <name> [--model haiku] [--tasks a,b] [--attempts 1] [--jobs 1]
@@ -47,7 +48,7 @@ v2 runs each agent as a lane user that snbench lanes makes; --lanes runs that ma
 compare runs every attempt once per arm, back to back (with --lanes 2, side by side), with the same wording,
 each arm's folder first on PATH, and judges the arms on paired first tries. --sample picks that many tasks;
 --seed fixes the sample, the order of each pair and each ticket's wording (compare makes one up when not given).
---task-set defaults to v2, the twenty tickets; v1 is the original tasks.
+--task-set defaults to v2, the twenty tickets; v1 is the original tasks; traps is four tickets on code that reads as right and is not.
 --cap keeps the v2 tickets whose checks name any of those capabilities (snbench list --task-set v2 shows them).
 --jobs instead makes that many temporary lane users for the one run and removes them after.
 SNB_INSTALL_TOOLS=1 installs the adapter's tool at its latest version first (see the README).`
@@ -74,7 +75,7 @@ function revision(setName = 'v1') {
         // Not a git checkout, such as an npm install.
     }
     const h = createHash('sha256')
-    for (const d of (canonicalTaskSet(setName) === 'v2' ? ['tasks/v1', 'tasks/v2', 'lib'] : ['tasks/v1', 'lib'])) for (const f of readdirSync(join(ROOT, d)).sort()) h.update(f).update(readFileSync(join(ROOT, d, f)))
+    for (const d of ({ v1: ['tasks/v1', 'lib'], v2: ['tasks/v1', 'tasks/v2', 'lib'], traps: ['tasks/v1', 'tasks/v2', 'tasks/traps', 'lib'] }[canonicalTaskSet(setName)])) for (const f of readdirSync(join(ROOT, d)).sort()) h.update(f).update(readFileSync(join(ROOT, d, f)))
     return { commit, tasks_digest: h.digest('hex').slice(0, 16) }
 }
 
@@ -88,7 +89,7 @@ function pick(opts) {
         list = list.filter((t) => want.includes(t.id))
     }
     if (opts.cap) {
-        if (taskSet(opts['task-set']).id !== 'v2') throw new Error('--cap picks v2 tickets by the capabilities their checks name; add --task-set v2')
+        if (!isTickets(opts['task-set'])) throw new Error('--cap picks v2 tickets by the capabilities their checks name; add --task-set v2')
         const want = opts.cap.split(','), known = new Set(inventory.flatMap((t) => [...capsOf(t)]))
         const unknown = want.filter((c) => !known.has(c))
         if (unknown.length) throw new Error(`No ticket checks ${unknown.join(', ')}. Capabilities: ${[...known].sort().join(', ')}`)
@@ -136,7 +137,7 @@ async function run(opts) {
     if (!['agent', 'oracle', 'nop'].includes(track)) throw new Error('--track is agent, oracle or nop')
     if (track === 'agent' && !opts.adapter) throw new Error('--adapter is required for the agent track')
     const originalAdapter = opts.adapter ? loadAdapter(opts.adapter) : { name: track }
-    const adapter = opts['task-set'] === 'v2' ? { ...originalAdapter,
+    const adapter = isTickets(opts['task-set']) ? { ...originalAdapter,
         allowed_tools: (originalAdapter.allowed_tools || []).map(tool => tool === 'Read' ? 'Read(./**)' : tool === 'Write' ? 'Write(./**)' : tool) } : originalAdapter
     const runner = opts.agent || 'claude'
     if (!['claude', 'opencode'].includes(runner)) throw new Error('--agent is claude or opencode')
@@ -153,10 +154,10 @@ async function run(opts) {
     const attempts = Number(opts.attempts || 1)
     const lanesWanted = Number(opts.lanes || 1)
     if (!Number.isInteger(lanesWanted) || lanesWanted < 1) throw new Error('--lanes is a positive whole number')
-    if (opts.lanes && opts['task-set'] !== 'v2') throw new Error('--lanes is for the v2 task set; v1 tasks act as SNB_USER')
+    if (opts.lanes && !isTickets(opts['task-set'])) throw new Error('--lanes is for the v2 task set; v1 tasks act as SNB_USER')
     // --jobs on v2 makes that many temporary lanes for this run alone (lib/workers.mjs); v1 runs serially, as before.
-    const jobs = opts['task-set'] === 'v2' && opts.jobs ? Number(opts.jobs) : 0
-    if (opts['task-set'] === 'v2') {
+    const jobs = isTickets(opts['task-set']) && opts.jobs ? Number(opts.jobs) : 0
+    if (isTickets(opts['task-set'])) {
         if (!list.length) throw new Error('No ticket tasks selected')
         if (!Number.isInteger(attempts) || attempts < 1) throw new Error('Ticket attempts must be a positive integer')
         if (opts.jobs && (!Number.isInteger(jobs) || jobs < 1)) throw new Error('--jobs is a positive whole number')
@@ -174,7 +175,7 @@ async function run(opts) {
     const root = resolve('runs', runId)
     // v2 agents and oracles act as lane users, never as SNB_USER, which seeds and verifies.
     let lanes = null
-    if (opts['task-set'] === 'v2' && !jobs) {
+    if (isTickets(opts['task-set']) && !jobs) {
         const all = await findLanes(sn, process.env)
         if (!all.length) throw new Error('v2 runs as lane users, and this instance has none. Make them with: snbench lanes --count 3')
         lanes = await takeLanes(all, lanesWanted, { log: console.log })
@@ -182,7 +183,7 @@ async function run(opts) {
         if (lanes.length < lanesWanted) console.log(`  ${lanes.length} of ${lanesWanted} lanes are free; running ${lanes.length}`)
     }
 
-    const toolEnv = track === 'agent' && process.env.SNB_INSTALL_TOOLS === '1' ? installTools(adapter, { signIn: opts['task-set'] !== 'v2' }) : {}
+    const toolEnv = track === 'agent' && process.env.SNB_INSTALL_TOOLS === '1' ? installTools(adapter, { signIn: !isTickets(opts['task-set']) }) : {}
     const versionOf = (arm) => {
         if (!adapter.version_cmd) return null
         try {
@@ -210,7 +211,7 @@ async function run(opts) {
         canary: CANARY,
         ...revision(opts['task-set']),
         task_set: opts['task-set'],
-        ...(opts['task-set'] === 'v2' ? { grading_version: v2Grading.version, lanes: (lanes || []).map((l) => l.user_name), ...(jobs ? { jobs } : {}) } : {}),
+        ...(isTickets(opts['task-set']) ? { grading_version: v2Grading.version, lanes: (lanes || []).map((l) => l.user_name), ...(jobs ? { jobs } : {}) } : {}),
         run_id: runId,
         date: new Date().toISOString(),
         adapter: adapter.name,
@@ -232,7 +233,7 @@ async function run(opts) {
     if (prior) Object.assign(result, prior, { resumed: [...(prior.resumed || []), { date: result.date, ...revision(opts['task-set']) }] })
     const out = resolve(opts.out || 'results')
     mkdirSync(out, { recursive: true })
-    const file = prior ? resolve(opts.resume) : join(out, `${runId}-${opts['task-set'] === 'v2' ? 'v2-' : ''}${adapter.name}-${track}${track === 'agent' ? '-' + encodeURIComponent(model) : ''}${opts.compare ? '-compare' : ''}.json`)
+    const file = prior ? resolve(opts.resume) : join(out, `${runId}-${isTickets(opts['task-set']) ? `${opts['task-set']}-` : ''}${adapter.name}-${track}${track === 'agent' ? '-' + encodeURIComponent(model) : ''}${opts.compare ? '-compare' : ''}.json`)
 
     // Several lanes print complete lines, since one rewritten row cannot show attempts running at once.
     const many = jobs > 1 || lanes?.length > 1
@@ -268,14 +269,14 @@ async function run(opts) {
         stopIfRefused(rec)
         for (let retry = 1; dodgy(rec) && retry <= 2; retry++) {
             result.discarded.push(rec)
-            progress.note(`  ${tag}: instance errors, retrying (${retry}/2) ...`)
+            progress.note(`  ${tag}: ${rec.mcp_errors ? 'MCP server lost' : 'instance errors'}, retrying (${retry}/2) ...`)
             await healthy(sn, progress.note)
             rec = await go()
             stopIfRefused(rec)
         }
         if (lane) rec.lane = lane.user_name
         // A pass still marked down after its reruns stays in the score, marked down.
-        if ((dodgy(rec) && !rec.pass) || rec.setup_failed) rec.discounted = true
+        if ((dodgy(rec) && !rec.pass) || rec.mcp_errors || rec.setup_failed) rec.discounted = true
         applyCostProvenance(rec, costBasis)
         if (costBasis && rec.list_cost_usd !== undefined && !result.cost_basis) result.cost_basis = costBasis
         const failed = rec.checks.filter((x) => !x.ok).map((x) => x.what)
@@ -311,7 +312,7 @@ async function run(opts) {
         if (jobs) await removeWorkers(sn, lanes, { log: console.log })
     }
     if (opts.compare) console.log(`\n${compareText(result)}\nResults: ${file}\nWorking directories: ${root}`)
-    else if (result.task_set === 'v2') console.log(`\nTicket score: ${(ticketMean(result.attempts)*100).toFixed(1)}% (raw, task-weighted). Full credit: ${result.attempts.filter(x=>x.score===1).length}/${result.attempts.length}. Results: ${file}\nWorking directories: ${root}`)
+    else if (isTickets(result.task_set)) console.log(`\nTicket score: ${(ticketMean(result.attempts)*100).toFixed(1)}% (raw, task-weighted). Full credit: ${result.attempts.filter(x=>x.score===1).length}/${result.attempts.length}. Results: ${file}\nWorking directories: ${root}`)
     else console.log(`\n${result.attempts.filter((x) => x.pass).length}/${result.attempts.length} passed. Results: ${file}\nWorking directories: ${root}`)
 }
 
@@ -395,18 +396,29 @@ async function clean(tag = 'snb', setName) {
 }
 
 // A result with its guard measures counted again from the transcripts in ./runs, so a run from before they were recorded,
-// or before an adapter listed a guard, can be reported. The result file is not changed. A retry overwrites an attempt's
-// transcript, so one whose length is not the attempt's is left uncounted.
+// or before an adapter listed a guard, can be reported. A marked-down pass is judged again by today's rule for keeping a
+// script's credit (scriptKept), so a v2 run from before 17 Dec scores as a new one would. The result file is not changed.
+// A retry overwrites an attempt's transcript, so one whose length is not the attempt's is left as stored.
 function recount(r) {
     const adapter = loadAdapter(r.adapter)
+    const byId = new Map(taskSet(resultTaskSet(r)).tasks.map((t) => [t.id, t]))
+    let kept = 0
     const attempts = r.attempts.map(({ guards: _, ...x }) => {
-        const file = resolve('runs', r.run_id, `${x.task}-${x.attempt}`, 'agent.out')
-        const out = existsSync(file) ? readFileSync(file, 'utf8') : ''
+        const dir = resolve('runs', r.run_id, `${x.task}-${x.attempt}`)
+        const out = existsSync(join(dir, 'agent.out')) ? readFileSync(join(dir, 'agent.out'), 'utf8') : ''
         if (!out || out.length !== x.output_chars) return x
+        const task = byId.get(x.task)
+        const answer = existsSync(join(dir, 'answer.txt')) ? readFileSync(join(dir, 'answer.txt'), 'utf8') : ''
+        if (x.marked_down && task && scriptKept(task, adapter, out, answer, r.agent_runner)) {
+            const { marked_down: _m, unpenalized_score: _u, ...y } = x
+            x = task.grading ? { ...y, ...scoreTicket(x.checks, task.grading.base_credit) } : y
+            kept++
+        }
         return { ...x, guards: guards(r.agent_runner === 'opencode' ? openCodeTranscript(out) : out, adapter) }
     })
     const left = attempts.filter((x) => !x.guards).length
-    if (left) console.error(`${r.run_id}: no transcript for ${left} of ${attempts.length} attempts, left out of the guard counts.`)
+    if (left) console.error(`${r.run_id}: no transcript for ${left} of ${attempts.length} attempts, left as stored.`)
+    if (kept) console.error(`${r.run_id}: ${kept} marked-down passes keep their credit, as their scripts only read or ran after the answer was in hand.`)
     return { ...r, attempts }
 }
 
@@ -429,7 +441,7 @@ function list(markdown, setName) {
     if (markdown) {
         console.log('| # | Task | Category | Writes | Mock | What it tests | The trap | Shapes |\n| --- | --- | --- | --- | --- | --- | --- | --- |')
         tasks.forEach((t, i) => console.log(`| ${i + 1} | \`${t.id}\` | ${t.category} | ${t.writes ? 'yes' : 'no'} | ${t.mock === false ? 'no' : 'yes'} | ${t.capability} | ${t.trap} | ${t.shapes ? t.shapes.join(', ') : '-'} |`))
-    } else tasks.forEach((t) => console.log(`${t.id.padEnd(24)} ${t.category.padEnd(10)} ${t.writes ? 'writes' : 'reads '}  ${t.capability}${taskSet(setName).id === 'v2' ? `\n${' '.repeat(38)}checks: ${[...capsOf(t)].join(' ')}` : ''}`))
+    } else tasks.forEach((t) => console.log(`${t.id.padEnd(24)} ${t.category.padEnd(10)} ${t.writes ? 'writes' : 'reads '}  ${t.capability}${isTickets(setName) ? `\n${' '.repeat(38)}checks: ${[...capsOf(t)].join(' ')}` : ''}`))
 }
 
 const { positionals, values } = parseArgs({

@@ -50,6 +50,15 @@ test('an && chain stops at its first refusal and counts one, a ; chain counts ea
     assert.equal(guards(semi, adapter('jsn')).gave_up, 1)
 })
 
+// Sonnet group-email-3, 13 Dec 2026: the refused update shared a chain with a read, and its retry went through.
+test('a write refused in a chain with a read, then given its flags alone, goes through and is not given up', () => {
+    const out = run(
+        ['jsn records update --table sysevent_email_action --sys-id 1 -f recipient_groups=2; jsn notifications why incident INC1 tom', `${TARGET}\n${OK}`, true],
+        [`jsn records update --table sysevent_email_action --sys-id 1 -f recipient_groups=2 ${INTENT}`, OK],
+    )
+    assert.deepEqual(guards(out, adapter('jsn')), { ...none, refused: { confirm: 0, target: 1, preview: 0 }, through: 1, extra_calls: 1 })
+})
+
 test('a script with ; and newlines in quotes or a heredoc is one command, so the flags after it are read', () => {
     const script = `jsn rules create \\\n -f script="if (a) { b = 1; c() }\nd();" -f name='it'\\''s'`
     const heredoc = `jsn rules create --file - <<'EOF' ${INTENT}\nvar a = 1; jsn --help\nEOF`

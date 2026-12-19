@@ -1,0 +1,26 @@
+{
+    "name": "nex",
+    "tool": "nex (now-sdk-ext-cli)",
+    "bin": "nex",
+    "homepage": "https://www.npmjs.com/package/@sonisoft/now-sdk-ext-cli",
+    "version_cmd": "nex --version | grep -m1 -o 'now-sdk-ext-cli/[0-9.]*' | cut -d/ -f2",
+    "allowed_tools": [
+        "Bash(nex:*)",
+        "Read",
+        "Write",
+        "Edit(./**)"
+    ],
+    "script_commands": [
+        "nex exec"
+    ],
+    "search_commands": [],
+    "raw_commands": [],
+    "guards": [
+        { "kind": "confirm", "refusal": "Missing required flag (?:confirm-sys-id|confirm-in-use|confirm|expected-captures)(?![\\w-])", "flags": ["--confirm", "--confirm-sys-id", "--confirm-table", "--confirm-in-use", "--expected-captures"] },
+        { "kind": "target", "refusal": "(?:Error: |\"message\": \")Supply exactly one of --scope and --scope-id|Missing required flag update-set(?![\\w-])", "flags": ["--scope", "--scope-id", "--update-set"] },
+        { "kind": "preview", "refusal": "Re-run with --confirm to execute|\"dryRun\":\\s*true", "flags": ["--confirm"] }
+    ],
+    "env": [],
+    "lane_env": {"SN_CRED_STORE": "file", "SN_CRED_STORE_ALLOW_PLAINTEXT": "1", "SN_CRED_STORE_ENABLE": "1", "SN_CRED_STORE_PATH": "{LANE_DIR}/nex/credentials.json", "SNB_LANE_USER": "{SNB_USER}", "SNB_LANE_PASSWORD": "{SNB_PASSWORD}", "SNB_LANE_INSTANCE": "{SNB_INSTANCE}"},
+    "setup": "npm install -g @sonisoft/now-sdk-ext-cli. v2 only: put adapters/nex/lane first on PATH, ahead of nex. nex refuses now-sdk's CI credential variables (SN_SDK_NODE_ENV=SN_SDK_CI_INSTALL) and signs in only from a stored alias, so lane_env points the sn-credstore file backend that nex reads (SN_CRED_STORE_ENABLE=1) at each lane's own folder, and the wrapper stores a basic alias named snbench for the lane's user there on its first call; your own aliases are never read or changed. nex 5.18.0 needs --auth on every command that reaches the instance (without it every call fails with 'ServiceNowInstance must have an alias or host'), so GUIDE.md names the alias."
+}
