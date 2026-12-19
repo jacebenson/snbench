@@ -52,7 +52,7 @@ function runOne(adapter, agent, model) {
             '--adapter', adapter,
             '--agent', agent,
             '--model', model,
-            ...(taskSet === 'v2' ? ['--lanes', lanes] : []),
+            ...(taskSet !== 'v1' ? ['--lanes', lanes] : []),
             '--attempts', attempts,
             '--timeout', timeout,
         ]

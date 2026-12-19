@@ -1,0 +1,69 @@
+{
+    "name": "jsn-gptim",
+    "tool": "jsn + GPTim",
+    "bin": "jsn",
+    "homepage": "https://gptim.snc.guru",
+    "version_cmd": "j=$(jsn version | grep -m1 -o \"[0-9][0-9.]*[0-9]\"); g=$(curl -s -m 30 https://gptim.snc.guru/mcp -H \"content-type: application/json\" -H \"accept: application/json, text/event-stream\" -d '{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-06-18\",\"capabilities\":{},\"clientInfo\":{\"name\":\"snbench\",\"version\":\"1\"}}}' | grep -o '\"version\":\"[0-9.]*' | cut -d'\"' -f4); echo \"$j + GPTim $g\"",
+    "allowed_tools": [
+        "Bash(jsn:*)",
+        "mcp__gptim",
+        "Read",
+        "Write",
+        "Edit(./**)"
+    ],
+    "script_commands": [
+        "jsn eval"
+    ],
+    "fix_script_commands": [
+        "jsn fixscripts run",
+        "jsn fixscript run"
+    ],
+    "search_commands": [
+        "jsn find"
+    ],
+    "raw_commands": [
+        "jsn rest"
+    ],
+    "guards": [
+        {
+            "kind": "confirm",
+            "refusal": "confirmation required\\. Pass --",
+            "flags": [
+                "--yes",
+                "--force",
+                "--impersonate-writes"
+            ]
+        },
+        {
+            "kind": "target",
+            "refusal": "Noninteractive customization writes require intended scope and update set\\.|Intended (scope|update set) does not match fresh selected|Selected scope and update set belong to different applications\\.|Selected capture update set is not in progress\\.|Command transaction scope differs",
+            "flags": [
+                "--expect-scope",
+                "--expect-update-set"
+            ]
+        },
+        {
+            "kind": "preview",
+            "refusal": "\"dry_run\":\\s*true",
+            "flags": [
+                "--yes"
+            ]
+        }
+    ],
+    "env": [
+        "JSN_ALLOW_PLAINTEXT_CREDENTIAL_STORAGE",
+        "JSN_PROFILE"
+    ],
+    "lane_sessions": [
+        "jsn/servicenow/sessions"
+    ],
+    "lane_env": {
+        "SN_USERNAME": "{SNB_USER}",
+        "SN_PASSWORD": "{SNB_PASSWORD}",
+        "JSN_NO_SESSION_CACHE": "1",
+        "SNB_LANE_DIR": "{LANE_DIR}",
+        "SNB_LANE_INSTANCE": "{SNB_INSTANCE}"
+    },
+    "mcp": "mcp.json",
+    "setup": "GPTim is a hosted MCP server with ServiceNow guidance and Server API docs. It has no sign-in and does not reach an instance, so it cannot do a task alone: this adapter is the jsn adapter with GPTim added, and its result is read against jsn alone on the same model. Set jsn up as adapters/jsn says, and for v2 put adapters/jsn/lane first on PATH. Everything from script_commands to lane_env is the jsn adapter's and has to stay the same as it."
+}

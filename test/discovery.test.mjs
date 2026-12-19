@@ -1,7 +1,8 @@
 // How the harness counts an agent finding its way to the tool's commands, and how the report shows it.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { agentRefused, discovery } from '../lib/agents.mjs'
+import { readFileSync } from 'node:fs'
+import { agentRefused, discovery, guards } from '../lib/agents.mjs'
 import { report } from '../lib/report.mjs'
 
 const use = (id, command) => ({ type: 'assistant', message: { content: [{ type: 'tool_use', id, name: 'Bash', input: { command } }] } })
@@ -89,4 +90,21 @@ test('a plan limit or a lapsed Claude Code sign-in is told from an allowed run t
     assert.ok(agentRefused('{"type":"rate_limit_event","rate_limit_info":{"status":"rejected"}}'))
     assert.ok(agentRefused("You've hit your weekly limit"))
     assert.ok(!agentRefused('{"type":"rate_limit_event","rate_limit_info":{"status":"allowed","overageStatus":"rejected"}}'))
+})
+
+test('a CLI with an MCP server beside it is read as the CLI, and its adapter keeps the settings of the CLI\'s own', () => {
+    const load = (name) => JSON.parse(readFileSync(new URL(`../adapters/${name}/adapter.json`, import.meta.url), 'utf8'))
+    const [both, alone] = [load('jsn-gptim'), load('jsn')]
+    for (const k of ['script_commands', 'fix_script_commands', 'search_commands', 'raw_commands', 'guards', 'env', 'lane_sessions', 'lane_env']) assert.deepEqual(both[k], alone[k], k)
+    const mcp = (id, name) => ({ type: 'assistant', message: { content: [{ type: 'tool_use', id, name, input: {} }] } })
+    const stream = out(
+        use('1', 'jsn --help'), result('1', 'usage'),
+        mcp('2', 'mcp__gptim__search_guidance'), result('2', 'a passage'),
+        use('3', 'jsn updatesets import a.xml'), result('3', 'confirmation required. Pass --yes'),
+        use('4', 'jsn updatesets import a.xml --yes'), result('4', '{"ok":true}'),
+    )
+    assert.deepEqual(discovery(stream, both), discovery(stream, alone))
+    assert.equal(discovery(stream, both).help_calls, 1)
+    assert.deepEqual(guards(stream, both), guards(stream, alone))
+    assert.equal(guards(stream, both).refused.confirm, 1)
 })

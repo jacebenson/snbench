@@ -1,0 +1,8 @@
+{
+    "mcpServers": {
+        "gptim": {
+            "type": "http",
+            "url": "https://gptim.snc.guru/mcp"
+        }
+    }
+}
