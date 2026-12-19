@@ -18,10 +18,10 @@ import { fetchCostBasis, applyCostProvenance } from '../lib/pricing.mjs'
 import { report } from '../lib/report.mjs'
 import { progressTable, progressDisplay } from '../lib/progress.mjs'
 import tasks from '../tasks/v1/index.mjs'
-import { taskSet, canonicalTaskSet, resultTaskSet, isTickets } from '../lib/tasksets.mjs'
-import { ticketMean, solved } from '../lib/ticket-report.mjs'
+import { taskSet, coreOf, canonicalTaskSet, resultTaskSet, isTickets } from '../lib/tasksets.mjs'
+import { ticketMean, ticketScore, weighs, CORE_SHARE, solved } from '../lib/ticket-report.mjs'
 import { grading as v2Grading } from '../tasks/v2/support.mjs'
-import { parseArms, sample, capsOf, variantOf, armOrder, armPath, compareText } from '../lib/compare.mjs'
+import { parseArms, sample, mix, capsOf, variantOf, armOrder, armPath, compareText } from '../lib/compare.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const VERSION = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).version
@@ -47,8 +47,8 @@ SNB_CLIENT_ID/SNB_CLIENT_SECRET, or SNB_TOKEN), read from the environment or ./.
 v2 runs each agent as a lane user that snbench lanes makes; --lanes runs that many attempts at once.
 compare runs every attempt once per arm, back to back (with --lanes 2, side by side), with the same wording,
 each arm's folder first on PATH, and judges the arms on paired first tries.
---sample 10 runs ten tasks instead of the whole set, spread over its categories: the same ten for every tool, and part of
-any larger sample. --seed picks another ten, and fixes the order of each pair and each ticket's wording (compare makes one up).
+--sample 10 runs ten tasks instead of the whole set, an even mix of hard, medium and easy spread over its categories: the same
+ten for every tool, and part of any larger sample. --seed picks another ten, and fixes the order of each pair and each ticket's wording (compare makes one up).
 --task-set defaults to v2, the twenty tickets; v1 is the original tasks; traps is four tickets on code that reads as right and is not.
 --cap keeps the v2 tickets whose checks name any of those capabilities (snbench list --task-set v2 shows them).
 --jobs instead makes that many temporary lane users for the one run and removes them after.
@@ -241,7 +241,7 @@ async function run(opts) {
     // Several lanes print complete lines, since one rewritten row cannot show attempts running at once.
     const many = jobs > 1 || lanes?.length > 1
     const progress = progressDisplay(progressTable(list, attempts), many || opts.compare ? { stream: { write: (t) => process.stdout.write(t), isTTY: false } } : {})
-    if (opts.sample) console.log(`${list.length} of ${taskSet(opts['task-set']).tasks.length} tasks, ${attempts} attempt${attempts > 1 ? 's' : ''} each: ${list.map((t) => t.id).join(', ')}`)
+    if (opts.sample) console.log(`${list.length} of ${taskSet(opts['task-set']).tasks.length} tasks, ${attempts} attempt${attempts > 1 ? 's' : ''} each: ${list.map((t) => t.id).join(', ')}${mix(list) ? ` (${mix(list)})` : ''}`)
     progress.header()
     async function attempt(task, n, label, lane, arm) {
         if (many) label += ` [lane ${lane.i}]`
@@ -316,7 +316,7 @@ async function run(opts) {
         if (jobs) await removeWorkers(sn, lanes, { log: console.log })
     }
     if (opts.compare) console.log(`\n${compareText(result)}\nResults: ${file}\nWorking directories: ${root}`)
-    else if (isTickets(result.task_set)) console.log(`\nSolved: ${(ticketMean(result.attempts,solved)*100).toFixed(1)}%. Ticket score: ${(ticketMean(result.attempts)*100).toFixed(1)}% (both raw, task-weighted). Full credit: ${result.attempts.filter(x=>x.score===1).length}/${result.attempts.length}. Results: ${file}\nWorking directories: ${root}`)
+    else if (isTickets(result.task_set)) console.log(`\nSolved: ${(ticketMean(result.attempts,solved)*100).toFixed(1)}%. Ticket score: ${(ticketScore(result.attempts,coreOf(result))*100).toFixed(1)}% (both raw, ${weighs(result.attempts,coreOf(result))?`the always-run tickets ${CORE_SHARE*100}% of the score`:'task-weighted'}). Full credit: ${result.attempts.filter(x=>x.score===1).length}/${result.attempts.length}. Results: ${file}\nWorking directories: ${root}`)
     else console.log(`\n${result.attempts.filter((x) => x.pass).length}/${result.attempts.length} passed. Results: ${file}\nWorking directories: ${root}`)
 }
 
@@ -452,7 +452,7 @@ function list(opts) {
     if (markdown) {
         console.log('| # | Task | Category | Writes | Mock | What it tests | The trap |\n| --- | --- | --- | --- | --- | --- | --- |')
         tasks.forEach((t, i) => console.log(`| ${i + 1} | \`${t.id}\` | ${t.category} | ${t.writes ? 'yes' : 'no'} | ${t.mock === false ? 'no' : 'yes'} | ${t.capability} | ${t.trap} |`))
-    } else tasks.forEach((t) => console.log(`${t.id.padEnd(24)} ${t.category.padEnd(10)} ${t.writes ? 'writes' : 'reads '}  ${t.capability}${isTickets(setName) ? `\n${' '.repeat(38)}checks: ${[...capsOf(t)].join(' ')}` : ''}`))
+    } else tasks.forEach((t) => console.log(`${t.id.padEnd(24)} ${t.category.padEnd(12)} ${t.difficulty ? `${t.difficulty.padEnd(6)} ` : ''}${t.writes ? 'writes' : 'reads '}  ${t.capability}${isTickets(setName) ? `\n${' '.repeat(38)}checks: ${[...capsOf(t)].join(' ')}` : ''}`))
 }
 
 const { positionals, values } = parseArgs({

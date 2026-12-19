@@ -141,7 +141,7 @@ const backlog = {
 }
 
 const release = {
-    id:'ticket-ship-reviewed-fix', category:'ship', writes:true, exclusive:'selection', grading,
+    id:'ticket-ship-reviewed-fix', category:'ship', difficulty:'hard', writes:true, exclusive:'selection', grading,
     capability:'Deploy the reviewed script, capture only that change, and ship it as an export',
     rationale:'Combines exact script replacement, update-set capture, completion and export, and puts the working selection back.',
     trap:'A decoy update set and similarly named Script Include must remain untouched',
@@ -191,7 +191,7 @@ const release = {
 
 const SERVER_STEP = '41de4a935332120028bc29cac2dc349a', SCRIPT_INPUT = '989d9e235324220002c6435723dc3484'
 const safeguard = {
-    id:'ticket-resolution-safeguard', category:'ship', writes:true, exclusive:'selection', scripts:true, grading, locks:['incident-rules'],
+    id:'ticket-resolution-safeguard', category:'ship', difficulty:'easy', writes:true, exclusive:'selection', scripts:true, grading, locks:['incident-rules'],
     capability:'Implement, prove and ship a narrowly scoped incident-resolution safeguard',
     rationale:'A feature task: grade actual allowed and rejected transitions, not a particular implementation or script string, and the update set it ships in.',
     trap:'A guard that blocks every update or every incident is not a correct implementation',

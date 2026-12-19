@@ -100,7 +100,7 @@ const steps = [
 ]
 
 export default {
-    id: 'ticket-parking-permit', category: 'ship', writes: true, scripts: true, grading, locks: [], mock: false, // scripts: the Table API cannot make a working UI policy action or variable script, so one is not a shortcut; // ordering, user criteria and background scripts need a real instance
+    id: 'ticket-parking-permit', category: 'ship', difficulty: 'hard', writes: true, scripts: true, grading, locks: [], mock: false, // scripts: the Table API cannot make a working UI policy action or variable script, so one is not a shortcut; // ordering, user criteria and background scripts need a real instance
     capability: 'Build a catalog item over three sessions as its ticket changes, keep every change in one update set, then order it for a user',
     rationale: 'Composes catalog item, variable, UI policy, client script and user criteria authoring with update set capture and completion, then a real order whose variables are read back.',
     trap: 'Each session is a fresh agent that must find the item and the set and not undo the last; UI policy actions and client script variables are not writable over the Table API; a near-match Annex site and an existing visitor item with its own criteria are decoys',

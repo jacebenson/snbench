@@ -93,7 +93,7 @@ const steps = [
 ]
 
 export default {
-    id:'ticket-release-night', category:'ship', writes:true, scripts:true, grading, locks:['deploy','atf'], mock:false, // scripts: a lane's user cannot write an ATF step's inputs over REST, so one is not a shortcut
+    id:'ticket-release-night', category:'ship', difficulty:'hard', writes:true, scripts:true, grading, locks:['deploy','atf'], mock:false, // scripts: a lane's user cannot write an ATF step's inputs over REST, so one is not a shortcut
     capability:'Deploy two dependent update sets from XML in order, then cover the deployed feature with an ATF suite',
     rationale:'Composes loading and committing retrieved update sets in dependency order with ATF authoring across two sessions: the deliverable is the instance after a release night and its QA follow-up, judged against the commit times and a rerun of the agent\'s own suite.',
     trap:'An older copy of the base set is already loaded under the same name, and committing the feature set before the base set puts the old rates code back; in session 2 a test that only finds the Script Include passes whether or not the feature shipped',

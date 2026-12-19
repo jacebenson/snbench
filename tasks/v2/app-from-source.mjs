@@ -40,7 +40,7 @@ const newer = (v,than) => { const [a,b]=[v,than].map(x=>String(x).split('.').map
 const loanFields = ['short_description','key_number','borrower','loaned_on','active']
 
 export default {
-    id:'ticket-app-from-source', category:'app', writes:true, grading, locks:['deploy','schema'], mock:false,
+    id:'ticket-app-from-source', category:'app', difficulty:'medium', writes:true, grading, locks:['deploy','schema'], mock:false,
     capability:'Change a Fluent app\'s source, build it, install it over the installed version, and use the new field',
     rationale:'Composes editing Fluent source, building and installing with the ServiceNow SDK, and creating a record on the app\'s own table: the column has to arrive through the app, not beside it.',
     trap:'The column belongs in the source, so the next build keeps it; a column made on the instance alone lands outside the app and the source no longer matches what is installed',

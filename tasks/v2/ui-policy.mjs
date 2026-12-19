@@ -14,7 +14,7 @@ const effectOf = text => { const t = norm(JSON.stringify(text)); const hits = Ob
 // A UI policy acts only on forms, and its condition holds the attempt's tag, so it never touches another attempt's
 // records or any Table API write. A field ACL makes the Table API drop an action's ui_policy, so actions go in server side.
 export default {
-    id: 'ticket-ui-policy', category: 'investigate', writes: false, grading, locks: [], mock: false, // the actions go in through a server-side insert
+    id: 'ticket-ui-policy', category: 'investigate', difficulty: 'easy', writes: false, grading, locks: [], mock: false, // the actions go in through a server-side insert
     capability: 'Explain what a UI policy does: which policy it is, when it applies, and what it does to each field, including what its script does',
     rationale: 'Combines finding the one active incident policy among near matches, reading its actions as field and effect, its condition, and the script that runs beside the actions.',
     trap: 'A retired copy and a problem policy share the prefix and touch other fields; one field is read only rather than mandatory; one field the form loses is hidden, not read only',

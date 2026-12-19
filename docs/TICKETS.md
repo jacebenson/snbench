@@ -18,6 +18,16 @@ tasks stay under `tasks/v1/` as the diagnostic layer: every v2 check names in `c
 task whose capability it exercises. v2 has been the default since 11 Dec 2026;
 scores between versions are not directly comparable.
 
+How hard each ticket is comes from how often the published December runs solved it, over every tool and model: easy at 90% or
+more, medium from two thirds, hard below that. `--sample` takes the three evenly. A new ticket carries its author's estimate until a full run
+has graded it, and a test fails when a ticket's `difficulty` and the results in `docs/data/v2` disagree.
+
+| | Tickets, with the share of attempts that solved them |
+| --- | --- |
+| Hard | `fix-script` 14%, `ship-reviewed-fix` 48%, `key-loans` 48%, `field-acl` 54%, `release-night` 55%, `parking-permit` 62% |
+| Medium | `scan-fix` 71%, `app-from-source` 71%, `import-duplicates` 75%, `group-email` 77%, `catalog-task-leak` 88% |
+| Easy | `resolution-safeguard`, `recursive-br-loop`, `scoped-app-fix` and `missing-sla` 91%, `scripted-rest` 94%, `misrouted` and `flow-health` 96%, `import-damage` 99%, `ui-policy` 100% |
+
 ## Tickets
 
 Each ticket is a file in `tasks/v2/` (Jace's five are in `index.mjs`) carrying its

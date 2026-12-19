@@ -17,6 +17,8 @@ run on every execution and carry a fixed share of the score. This page is the br
 - **Graded by what happens**, not by which boxes are ticked: the harness creates records, sends feeds, calls widgets and reads the result.
 - **Own records only.** Tables, classes, flows, widgets and apps are made for the attempt under its tag. Shared rules are never
   edited. A ticket that makes a table holds the `schema` lock and one that commits or installs holds `deploy`.
+- **Says how hard it is.** Set `difficulty` to `hard`, `medium` or `easy`, as [TICKETS.md](TICKETS.md) defines them, by estimate until a full run has graded it. Aim for
+  about as many of each over the fifty, and for hard where there is a choice.
 - **Two tools must have a way.** Before a ticket joins the suite, find a route to a pass in at least two of the tools without a
   background script. If fewer than two have one, it separates nothing: swap it or narrow it, and say so here.
 - **Proved on an instance.** The oracle scores 1 and a nop 0, missing only the unstated requirement scores in between, and each
@@ -31,7 +33,7 @@ run on every execution and carry a fixed share of the score. This page is the br
 
 How they count:
 
-- `core: true` on the ticket. `--sample N` always includes both, so `--sample 10` is these two and eight others. `--sample 2` is the two alone.
+- The harness is ready: mark both `core: true`. `--sample N` always includes both, so `--sample 10` is these two and eight others. `--sample 2` is the two alone.
 - Together they are 20% of the score, 10% each, whatever the size of the run: `0.2 x mean(core) + 0.8 x mean(the rest)`. A fixed share keeps a
   run of 10 comparable with a run of 50, where a multiplier would not.
 - In a run of ten that makes each count the same as any other ticket; at 20 tickets it is 2.3 times and at 50 about 6 times.
