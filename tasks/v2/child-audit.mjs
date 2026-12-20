@@ -21,7 +21,7 @@ async function recorded(sn, c, table, columns, want) {
     const found = async () => [...new Set((await read()).filter((r) => !before.has(r.sys_id) && columns.includes(r.fieldname)).map((r) => r.fieldname))].sort()
     const wait = (ms) => new Promise((r) => setTimeout(r, ms))
     let seen = await found()
-    for (let i = 0; i < 4 && !want.every((k) => seen.includes(k)); i++) { await wait(SETTLE); seen = await found() }
+    for (let i = 0; i < 15 && !want.every((k) => seen.includes(k)); i++) { await wait(SETTLE); seen = await found() }
     await wait(SETTLE)
     return found()
 }

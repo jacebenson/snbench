@@ -10,6 +10,10 @@ export const withShortcuts = (ticket, rows) => ({ ...ticket, shortcuts: rows.map
 
 export const grading = Object.freeze({version:'required-optional-v4', base_credit:0.25})
 // cap names the v1 task whose capability the check exercises, so a goal run still says which capability failed.
+// Seconds a check gives the instance to send an email, run a flow or start a job. With six attempts going at once its main
+// event queue was up to 118 seconds behind (20 Dec 2026), and a shorter wait would blame the tool. A wait ends when the result is in.
+export const CATCH_UP = 180
+
 export const check = (ok,what,cap) => ({ok:Boolean(ok),what,required:true,...(cap?{cap}:{})})
 export const optional = (ok,what,points=1,cap) => ({ok:Boolean(ok),what,required:false,points,...(cap?{cap}:{})})
 export function answer(c) {

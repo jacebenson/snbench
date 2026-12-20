@@ -83,7 +83,7 @@ export default {
         const away=await probe('Bendigo firewall dropping sessions','network','1',c.other)
         const software=await probe('Geelong payroll app down','software','1',c.site)
         let ok=false
-        for(let i=0;i<5 && !ok;i++) { if(i) await wait(2000); ok=await attached(sn,hit.sys_id,c.def.sys_id) }
+        for(let i=0;i<30 && !ok;i++) { if(i) await wait(2000); ok=await attached(sn,hit.sys_id,c.def.sys_id) }
         const current=await sn.one('sys_update_version',`name=contract_sla_${c.def.sys_id}^state=current`,{fields:'reverted_from'})
         const who=String(a.changed_by ?? '').toLowerCase()
         return [check(ok,'a new P1 network incident at the site gets the SLA','sla-why'),

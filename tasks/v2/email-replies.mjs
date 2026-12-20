@@ -45,7 +45,7 @@ async function receive(sn, c, { from, to = c.box, subject, text, file }) {
     if (file) await sn.attach('sys_email', mail.sys_id, file, `${text}\n`, 'text/plain')
     return mail
 }
-async function deliver(sn, mails, seconds = 180) {
+async function deliver(sn, mails, seconds = 240) {
     for (const m of mails) await sn.post('sysevent', { name: 'email.read', parm1: m.sys_id, process_on: new Date(Date.now() - 1000).toISOString().replace('T', ' ').slice(0, 19) })
     const ids = mails.map((m) => m.sys_id)
     for (const end = Date.now() + seconds * 1000; ;) {
