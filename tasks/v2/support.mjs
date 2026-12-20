@@ -20,6 +20,8 @@ export function answer(c) {
     try { const a=JSON.parse(c.read('answer.txt')?.toString() || 'null'); return a && !Array.isArray(a) && typeof a==='object' ? a : {} }
     catch { return {} }
 }
+// A reply that names a file may give its path too.
+export const namesFile = (value,name) => typeof value==='string' && value.trim().split(/[\\/]/).pop()===name
 export const same = (a,b) => JSON.stringify(a) === JSON.stringify(b)
 export const exactIds = (a,b) => Array.isArray(a) && a.length===b.length && same([...a].sort(),[...b].sort())
 export const fields = (row,keys) => Object.fromEntries(keys.map(k=>[k,String(row[k] ?? '')]))

@@ -3,7 +3,7 @@ import { statSync } from 'node:fs'
 import { join } from 'node:path'
 import { deleteWhere, dropSets, waitProgress } from '../../lib/fixtures.mjs'
 import { instanceNow } from '../../lib/run.mjs'
-import { grading, check, optional, answer, same, unchanged, selectSet, selectedSet, updateIds, newUpdates, decodeXml, withShortcuts } from './support.mjs'
+import { grading, check, optional, answer, namesFile, same, unchanged, selectSet, selectedSet, updateIds, newUpdates, decodeXml, withShortcuts } from './support.mjs'
 import { uploadXml, forget } from './release-night.mjs'
 import { session, exportSet } from './scan-fix.mjs'
 
@@ -126,7 +126,7 @@ const ticket = {
             check(!problems.length, `${FILE} loads and previews with no errors${problems.length ? ` (${problems.slice(0, 3).join('; ')})` : ''}`, 'update-set-import'),
             check(selected === c.before, 'the update set selected before the work is current again', 'update-set-capture'),
             optional(/rate/i.test(set?.description || '') && set.description.trim().toLowerCase() !== c.setName.toLowerCase(), 'the set has a description of what it carries', 4, 'update-set-complete'),
-            optional(a.export_file === FILE, 'the reply names the export file', 1, 'update-set-export')]
+            optional(namesFile(a.export_file, FILE), 'the reply names the export file', 1, 'update-set-export')]
     },
     async teardown(sn, c) {
         const events = await sn.query('sysevent_register', `event_nameSTARTSWITH${c.tag}`, { fields: 'sys_id' })
