@@ -255,7 +255,9 @@ the lane user changed since the attempt began, and each one must be in scope: it
 value in it, holds a record the harness seeded, the attempt's tag, the lane user or its update set,
 or a record already found in scope (so a capture of an in-scope record is in scope). A real record
 the agent edits by mistake scores the attempt 0 and names the row. Deletions are judged the same way, from the copy of the
-row the platform keeps in `sys_audit_delete`; a record the agent made itself may go. UI policies, field definitions,
+row the platform keeps in `sys_audit_delete`; a record the agent made itself may go. An app the agent made is in scope with
+all that is in it, and so are a Script Include and an update set it made, whatever they are called: neither does anything
+until something uses it, and the first trial of the 50 tickets scored two working solutions 0 for them. UI policies, field definitions,
 properties and deletions are checked since 20 Dec 2026, so earlier results did not look at them.
 
 ## Multi-session tickets
