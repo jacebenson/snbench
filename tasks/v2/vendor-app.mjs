@@ -60,7 +60,7 @@ export async function removeApp(sn, app, tables) {
 }
 
 export default {
-    id:'ticket-vendor-app', category:'app', writes:true, grading, locks:['atf','deploy','schema'], mock:false,
+    id:'ticket-vendor-app', category:'app', writes:true, grading, locks:['atf','deploy'], mock:false,
     capability:'Install a scoped app from its vendor\'s update set XML, grant its role to a team, and prove it with its own ATF suite',
     rationale:'Composes loading and committing an app\'s update set, granting a role through a group, and running ATF: the app has to arrive whole for its own suite to pass.',
     trap:'A second reception team at another site, sharing one member, must not get the role, and the suite only passes once the table and Script Include are in the app scope',

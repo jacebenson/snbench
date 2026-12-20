@@ -43,7 +43,7 @@ async function look(sn, c) {
 export const opensTo = (table, groupRoles, acls, aclRoles) => acls.some(a => a.name === table && a.operation === 'read' && a.active === 'true' && !a.condition && !String(a.script || '').trim() && aclRoles.some(x => x.sys_security_acl === a.sys_id && groupRoles.includes(x.sys_user_role)))
 
 export default {
-    id: 'ticket-key-loans', category: 'ship', difficulty: 'hard', writes: true, grading, locks: ['schema'], mock: false, // table creation, its ACLs and the physical drop need a real instance
+    id: 'ticket-key-loans', category: 'ship', difficulty: 'hard', writes: true, grading, locks: [], mock: false, // table creation, its ACLs and the physical drop need a real instance
     capability: 'Build a small task-based app in one update set or app: a table with typed columns, its form and list, an inactive notification and a report shared with one group',
     rationale: 'Composes table and column creation, layouts, notification and report authoring, and a group role grant, all held in one update set or one scoped app.',
     trap: 'A new notification sends at once unless switched off, report sharing is a row of its own, a second Facilities group shares the name prefix, and a table made over the Table API has no role or ACLs unless asked for',

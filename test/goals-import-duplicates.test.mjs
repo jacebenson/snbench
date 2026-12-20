@@ -29,7 +29,7 @@ test('ticket-import-duplicates: shape, ticket text, and a capability on every ch
     assert.equal(task.id, 'ticket-import-duplicates'); assert.equal(task.category, 'admin')
     for (const k of ['grading','capability','rationale','trap','unstated']) assert.ok(task[k], `${k} is set`)
     for (const k of ['instruction','setup','solve','verify','teardown']) assert.equal(typeof task[k], 'function', k)
-    assert.equal(task.writes, true); assert.equal(task.data_fix, true); assert.equal(task.scripts, undefined); assert.equal(task.mock, false); assert.deepEqual(task.locks, ['schema'])
+    assert.equal(task.writes, true); assert.equal(task.data_fix, true); assert.equal(task.scripts, undefined); assert.equal(task.mock, false); assert.deepEqual(task.locks, [])
     for (const t of ['cmn_department','sys_user','sys_transform_map']) assert.ok(task.sweep.some(([table]) => table === t), `sweeps ${t}`)
     const text = task.instruction({ tag: 'snbabc123', Tag: 'Snbabc123' })
     assert.doesNotMatch(text, /credit|score|optional|bonus|jsn|curl|coalesce|user|people|renam|\u2014/i)

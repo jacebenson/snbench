@@ -15,7 +15,7 @@ async function load(sn,table,rows) {
 }
 
 export default {
-    id:'ticket-import-duplicates', category:'admin', difficulty:'medium', writes:true, data_fix:true, grading, locks:['schema'], mock:false, // a staging table per attempt, and the mock has no Import Set API or transform engine
+    id:'ticket-import-duplicates', category:'admin', difficulty:'medium', writes:true, data_fix:true, grading, locks:[], mock:false, // a staging table per attempt, and the mock has no Import Set API or transform engine
     capability:'Stop an import making duplicates by coalescing its transform map on the source key, then merge the duplicates it made into the originals',
     rationale:'Combines reading a transform map and its field maps, setting coalesce, finding duplicates by key rather than name, repointing references and a bounded delete, proved by rerunning the file through the import.',
     trap:'HR renamed one department, so its duplicate has another name and coalescing on name makes it again; a hand-made department shares an original\'s name under another id; and people sit on some duplicates',

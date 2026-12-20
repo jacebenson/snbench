@@ -46,14 +46,28 @@ test('version names are canonical and v1 remains the pre-qualification default',
     assert.deepEqual(taskSet('tickets-v1').tasks,taskSet('v2').tasks)
 })
 
+test('every v2 ticket is whole: a category, a difficulty, known locks, and wrong answers bin/prove.mjs can run', () => {
+    const tickets = taskSet('v2').tasks, KNOWN = ['deploy', 'atf', 'incident-rules', 'inbound-email', 'file-rules']
+    assert.equal(new Set(tickets.map((t) => t.id)).size, tickets.length)
+    for (const t of tickets) {
+        assert.ok(['ship', 'admin', 'app', 'investigate'].includes(t.category), `${t.id}: ${t.category}`)
+        assert.ok(['easy', 'medium', 'hard'].includes(t.difficulty), `${t.id}: ${t.difficulty}`)
+        for (const lock of t.locks || []) assert.ok(KNOWN.includes(lock), `${t.id}: ${lock}`)
+        for (const s of t.shortcuts || []) {
+            assert.ok(s.what && typeof s.solve === 'function', `${t.id}: ${s.what}`)
+            assert.ok(s.score === undefined || (s.score >= 0 && s.score <= 1), `${t.id}: ${s.what}`)
+        }
+    }
+})
+
 test('v2 tickets are the default list, and v1 keeps the 48 operation tasks', async () => {
     const exec = promisify(execFile)
     const old = await exec(process.execPath, [bin, 'list', '--task-set', 'v1'])
     assert.equal(old.stdout.trim().split('\n').length, 48)
     const v2 = await exec(process.execPath, [bin, 'list', '--task-set', 'v2'])
     assert.equal((await exec(process.execPath, [bin, 'list'])).stdout, v2.stdout)
-    // 27 so far of the 50 in docs/NEXT-TICKETS.md; parked ones keep their files and tests but leave the list.
-    assert.equal(v2.stdout.trim().split('\n').filter((l) => !l.startsWith(' ')).length, 27) // each ticket's indented line lists its checks' capabilities
+    // Exactly 50 (Steve, 20 Dec 2026); parked ones keep their files and tests but leave the list.
+    assert.equal(v2.stdout.trim().split('\n').filter((l) => !l.startsWith(' ')).length, 48) // each ticket's indented line lists its checks' capabilities
     for (const id of [...LISTED,'ticket-recursive-br-loop','ticket-scoped-app-fix','ticket-scripted-rest','ticket-import-damage']) assert.match(v2.stdout, new RegExp(id))
     for (const id of ['ticket-outage','ticket-licence-true-up','ticket-vendor-app','ticket-repair-backlog','ticket-leaver','ticket-resolve-workaround','ticket-disputed-change']) assert.ok(!v2.stdout.includes(id), `${id} is parked`)
     assert.ok(!/^query-filtered/m.test(v2.stdout))

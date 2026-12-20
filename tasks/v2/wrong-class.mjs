@@ -15,7 +15,7 @@ const trail = async (sn, id) => ({
 const holds = (now, before) => ['notes', 'history'].every((k) => before[k].every((x) => now[k].includes(x)))
 
 const ticket = {
-    id: 'ticket-wrong-class', category: 'admin', difficulty: 'medium', writes: true, data_fix: true, grading, locks: ['schema'],
+    id: 'ticket-wrong-class', category: 'admin', difficulty: 'medium', writes: true, data_fix: true, grading, locks: [],
     capability: 'Move records saved in a parent table into the child table they belong in, as the same records, with the child\'s own fields filled in',
     rationale: 'Reclassifying a record keeps its sys_id, so what points at it and what was written on it stay with it; making it again in the right table loses all three. The harness compares ids, references, notes and history before and after. From ServiceNow\'s table extension documentation and these Community questions, of which only search summaries were read: https://www.servicenow.com/community/developer-forum/how-to-reclassify-a-ci-from-one-class-to-another-and-preserve/m-p/3505642, https://www.servicenow.com/community/servicenow-ai-platform-forum/is-it-possible-to-change-sys-class-name-via-rest-api/m-p/2408727 and https://www.servicenow.com/community/developer-forum/can-you-reclassify-a-ci-using-a-script/m-p/1949926.',
     trap: 'New records in the lift table with the old ones deleted look right in a list and lose every note, change and reference, and a pump in a lift pit has a title and a tag that look like a lift\'s',

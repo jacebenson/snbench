@@ -28,6 +28,27 @@ import wrongClass from './wrong-class.mjs'
 import childAudit from './child-audit.mjs'
 import appToApp from './app-to-app.mjs'
 import tableAccess from './table-access.mjs'
+import flowBuild from './flow-build.mjs'
+import flowAccess from './flow-access.mjs'
+import flowErrors from './flow-errors.mjs'
+import flowMail from './flow-mail.mjs'
+import widgetLeak from './widget-leak.mjs'
+import widgetOptions from './widget-options.mjs'
+import portalPage from './portal-page.mjs'
+import twoForms from './two-forms.mjs'
+import requestFiles from './request-files.mjs'
+import staffLookup from './staff-lookup.mjs'
+import returnDate from './return-date.mjs'
+import loanPicker from './loan-picker.mjs'
+import importDates from './import-dates.mjs'
+import emailReplies from './email-replies.mjs'
+import duplicateMachines from './duplicate-machines.mjs'
+import feedOverwrites from './feed-overwrites.mjs'
+import serverImpact from './server-impact.mjs'
+import setClash from './set-clash.mjs'
+import oldValues from './old-values.mjs'
+import nightlyJob from './nightly-job.mjs'
+import cleanUpRule from './clean-up-rule.mjs'
 
 const PEOPLE = ['beth.anglin','david.loo','abel.tuter','fred.luddy']
 // Edits the short description as a colleague, impersonated for that one update; with no colleague to hand (the mock), as the harness user.
@@ -287,5 +308,7 @@ const safeguard = {
 // leaver.mjs, resolve-workaround.mjs, and the two below (docs/TICKETS.md says why).
 // The first two are the core tickets, which every run holds.
 export default [updateSet, scopedApp, misrouted, groupEmail, importDuplicates, importDamage, catalogLeak, fieldAcl, release, safeguard, recursiveLoop, scriptedRest, parking, keyLoans, releaseNight, scanFix, appSource, scopedAppFix, missingSla, fixScript, flowHealth, uiPolicy,
-    childTable, wrongClass, childAudit, appToApp, tableAccess]
+    childTable, wrongClass, childAudit, appToApp, tableAccess,
+    flowBuild, flowAccess, flowErrors, flowMail, widgetLeak, widgetOptions, portalPage, twoForms, requestFiles, staffLookup,
+    returnDate, loanPicker, importDates, emailReplies, duplicateMachines, feedOverwrites, serverImpact, setClash, oldValues, nightlyJob, cleanUpRule]
 export const parked = [backlog, dispute]

@@ -50,7 +50,7 @@ test('ticket-parking-permit: three sessions, a gate after the first two, and eac
 })
 
 test('ticket-key-loans: takes the schema lock and names the table with the tag', () => {
-    assert.deepEqual(keyLoans.locks, ['schema'])
+    assert.deepEqual(keyLoans.locks, [])
     assert.match(keyLoans.instruction(context()), /`u_snbtest01_key_loan`/)
     assert.match(keyLoans.instruction(context()), /new update set named `snbtest01 keys`/)
     for (const say of [keyLoans.instruction, ...keyLoans.rewordings]) assert.match(say(context()), /a bar chart report of open loans by key type/, 'the chart the check wants is stated')
