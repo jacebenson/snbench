@@ -49,7 +49,7 @@ compare runs every attempt once per arm, back to back (with --lanes 2, side by s
 each arm's folder first on PATH, and judges the arms on paired first tries.
 --sample 10 runs ten tasks instead of the whole set, an even mix of hard, medium and easy spread over its categories: the same
 ten for every tool, and part of any larger sample. --seed picks another ten, and fixes the order of each pair and each ticket's wording (compare makes one up).
---task-set defaults to v2, 27 tickets so far of 50; v1 is the original tasks; traps is four tickets on code that reads as right and is not.
+--task-set defaults to v2, 50 tickets; v1 is the original tasks; traps is four tickets on code that reads as right and is not.
 --cap keeps the v2 tickets whose checks name any of those capabilities (snbench list --task-set v2 shows them).
 --jobs instead makes that many temporary lane users for the one run and removes them after.
 SNB_INSTALL_TOOLS=1 installs the adapter's tool at its latest version first (see the README).`
