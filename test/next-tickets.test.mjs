@@ -90,6 +90,11 @@ test('ticket-scoped-app: the app\'s records built in Global score 0', async () =
     assert.equal(rec.score, 0); assert.ok(rec.checks.some((x) => !x.ok && x.cap === 'app-install'), failed(rec))
 })
 
+test('ticket-child-table: a field made mandatory by a script on the form counts too', async () => {
+    const rec = await attempt('ticket-child-table', { how: 'script' })
+    assert.equal(rec.score, 1, failed(rec))
+})
+
 // The tickets that ask for new records take them in the named update set or in an app of the agent's own. The same work, with
 // each record made in an app; only says which of them are, as a build split between the two has no home.
 const CONFIG = /^(sys_ws_|sc_cat_item|item_option_new$|question_choice$|catalog_|user_criteria$|sys_user_role$|sys_db_object$|sys_dictionary$|sysevent_email_action$|sys_report)/

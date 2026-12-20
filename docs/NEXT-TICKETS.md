@@ -222,6 +222,7 @@ any tool that can write any table over REST (curl, nex, OnlyFlows) for nearly al
 
 ### What the instance did, where this brief or the docs said otherwise
 
+- **9**: a dictionary override with no `base_table` is saved without an error and changes nothing. Two of the first three agents to try the ticket made theirs that way.
 - **10**: the Table API takes a new `sys_class_name`, and the record keeps its notes, its history and what points at it.
 - **11**: a dictionary override does lift the parent's `no_audit` for one child.
 - **14**: an app's records loaded from update set XML get no field defaults. A Scripted REST resource loaded that way with no content types answers 415 to every call.
