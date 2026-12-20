@@ -53,11 +53,14 @@ test('a lock whose holder has died is taken at the first look; a live holder kee
     rmSync(join(tmpdir(), `snbench-${live}.lock`), { recursive: true, force: true })
 })
 
-test('a lane drops the selection lock, since the selection is its own user\'s, and keeps every other lock', () => {
+test('a lane drops the selection lock, since the selection is its own user\'s, keeps every other lock, and holds its ticket on its instance', () => {
     assert.deepEqual(taskLocks({ id: 'x', exclusive: 'selection', locks: ['deploy'] }), ['deploy', 'selection'])
-    assert.deepEqual(taskLocks({ id: 'x', exclusive: 'selection', locks: ['deploy'] }, {}), ['deploy'])
+    assert.deepEqual(taskLocks({ id: 'x', exclusive: 'selection', locks: ['deploy'] }, {}), ['deploy', 'x'])
     assert.deepEqual(taskLocks({ id: 'x', exclusive: true }, {}), ['x'])
-    assert.deepEqual(taskLocks({ id: 'x' }, {}), [])
+    const on = (instance) => ({ sn: { instance } })
+    assert.deepEqual(taskLocks({ id: 'x' }, on('https://dev1.service-now.com')), ['x-dev1.service-now.com'])
+    assert.notDeepEqual(taskLocks({ id: 'x' }, on('https://dev1.service-now.com')), taskLocks({ id: 'x' }, on('https://dev2.service-now.com')), 'a run on another instance is not held up')
+    assert.deepEqual(taskLocks({ id: 'x' }), [], 'v1 has no lanes and runs one at a time')
 })
 
 test('a lane is held by one process; a dead holder\'s lane comes free', async () => {
@@ -123,6 +126,48 @@ test('lanes waits only on locks: deploys in two lanes never overlap, and a lane 
     const c = spans.find((x) => x.id === 'c')
     assert.ok(c.s < Math.max(a.s, b.s), 'the lockless item ran while the second deploy waited')
     assert.equal(items.length, 0)
+})
+
+test('attempts at one ticket never overlap, in one run or two, and the lanes do other tickets meanwhile', async () => {
+    const id = `t-${rand()}`, spans = []
+    const work = async (item) => {
+        const s = performance.now()
+        await new Promise((r) => setTimeout(r, 60))
+        spans.push({ id: item.task.id, s, e: performance.now() })
+    }
+    const items = () => [1, 2, 3].map((n) => ({ task: { id }, n })).concat({ task: { id: `u-${rand()}` }, n: 1 })
+    const lanes = (...is) => is.map((i) => ({ i, sn: { instance: 'https://lanes.invalid' } }))
+    await Promise.all([drain(items(), lanes(1, 2), work, { wait: 5 }), drain(items(), lanes(3, 4), work, { wait: 5 })]) // as two runs share an instance
+    const same = spans.filter((x) => x.id === id).sort((a, b) => a.s - b.s)
+    assert.equal(same.length, 6); assert.equal(spans.length, 8)
+    for (let i = 1; i < same.length; i++) assert.ok(same[i].s >= same[i - 1].e, JSON.stringify(same))
+    assert.ok(spans.some((x) => x.id !== id && x.s < same[0].e), 'another ticket ran beside the first attempt')
+})
+
+test('a ticket whose attempt left records behind is not attempted again in the run; every other ticket is', async () => {
+    const [a, b] = [`a-${rand()}`, `b-${rand()}`], ran = [], left = new Set()
+    const items = () => [1, 2, 3].flatMap((n) => [a, b].map((id) => ({ task: { id }, n })))
+    const work = async (item) => { ran.push(`${item.task.id}#${item.n}`); return { teardown_errors: item.task.id === a && item.n === 2 ? ['Table x still answers'] : [] } }
+    const held = await drain(items(), [{ i: 1 }, { i: 2 }], work, { wait: 5, left })
+    assert.deepEqual(held.map((x) => `${x.task.id}#${x.n}`), [`${a}#3`])
+    assert.deepEqual(ran.sort(), [`${a}#1`, `${a}#2`, `${b}#1`, `${b}#2`, `${b}#3`].sort())
+    assert.deepEqual((await drain([{ task: { id: a }, n: 1 }], [{ i: 1 }], work, { wait: 5, left })).length, 1, 'nor in the second pass')
+    assert.deepEqual(await drain([{ task: { id: a }, n: 2 }, { task: { id: a }, n: 3 }], null, work), [], 'v1, which has no lanes, runs as before')
+})
+
+test('rows an attempt could not delete are named on that attempt, not on one beside it', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'snbench-undeleted-')), real = globalThis.fetch
+    globalThis.fetch = async () => new Response('{"result":{}}')
+    try {
+        const sn = client('https://x.test', 'Basic x')
+        const t = (id, ms, stuck) => ({ id, category: 'x', instruction: () => id, setup: async () => {}, verify: async () => [{ ok: false, what: 'x' }],
+            teardown: async () => { if (stuck) sn.undeleted.push('sys_db_object abc'); await new Promise((r) => setTimeout(r, ms)) } })
+        const [a, b] = await Promise.all([runTask(sn, t('stuck', 40, true), { track: 'nop', root }), runTask(sn, t('clean', 15, false), { track: 'nop', root })])
+        assert.deepEqual(a.teardown_errors, ['sys_db_object abc']); assert.deepEqual(b.teardown_errors, [])
+    } finally {
+        globalThis.fetch = real
+        rmSync(root, { recursive: true, force: true })
+    }
 })
 
 test('usage from several sessions adds up', () => {
@@ -454,11 +499,12 @@ test('the CLI makes lanes, runs v2 in several at once, and refuses what lanes ca
         const made = await exec(process.execPath, [bin, 'lanes', '--count', '2'], { cwd, env: e })
         assert.match(made.stdout, /lane 1: snb_lane1, update set "snbench lane 1", signs in/)
         assert.match(made.stdout, /lane 2: snb_lane2/)
-        const { stdout } = await exec(process.execPath, [bin, 'run', '--task-set', 'v2', '--track', 'oracle', '--tasks', 'ticket-scoped-app-fix', '--attempts', '2', '--lanes', '2'], { cwd, env: e, timeout: 30000 })
+        const { stdout } = await exec(process.execPath, [bin, 'run', '--task-set', 'v2', '--track', 'oracle', '--tasks', 'ticket-scoped-app-fix,ticket-ui-policy', '--attempts', '2', '--lanes', '2'], { cwd, env: e, timeout: 30000 })
         const data = JSON.parse(readFileSync(/Results: (.+)/.exec(stdout)[1], 'utf8'))
         assert.deepEqual(data.lanes, ['snb_lane1', 'snb_lane2'])
         assert.equal(data.grading_version, 'required-optional-v4')
-        assert.deepEqual(data.attempts.map((a) => a.lane).sort(), ['snb_lane1', 'snb_lane2'])
+        assert.equal(data.attempts.length, 4)
+        assert.deepEqual([...new Set(data.attempts.map((a) => a.lane))].sort(), ['snb_lane1', 'snb_lane2'])
         assert.ok(data.attempts.every((a) => a.score === 1), JSON.stringify(data.attempts.map((a) => a.checks.filter((x) => !x.ok))))
         await assert.rejects(exec(process.execPath, [bin, 'run', '--task-set', 'v1', '--track', 'oracle', '--tasks', 'audit-history', '--lanes', '2'], { cwd, env: e }), /--lanes is for the v2 task set/)
         await assert.rejects(exec(process.execPath, [bin, 'run', '--task-set', 'v2', '--track', 'oracle', '--jobs', '2', '--lanes', '2'], { cwd, env: e }), /give --lanes or --jobs, not both/)

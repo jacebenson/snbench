@@ -27,7 +27,7 @@ let wrong = 0
 for (let n = 1; n <= Number(opts.times); n++) for (const t of tries) {
     const started = Date.now()
     // The locks first, then a lane, so a ticket waiting its turn does not keep a lane from another.
-    const rec = await withLocks(taskLocks(task, true), async () => {
+    const rec = await withLocks(taskLocks(task, lanes[0]), async () => {
         const [lane] = await takeLanes(lanes, 1, { log: console.log })
         try { return await runTask(sn, t.task, { track: t.track, root, attempt: n, lane }) } finally { releaseLane(lane) }
     })

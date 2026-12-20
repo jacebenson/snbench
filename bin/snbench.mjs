@@ -45,7 +45,7 @@ const USAGE = `snbench ${VERSION}: a benchmark for ServiceNow CLIs and MCP serve
 The instance and credentials come from SNB_INSTANCE and SNB_USER/SNB_PASSWORD (or
 SNB_CLIENT_ID/SNB_CLIENT_SECRET, or SNB_TOKEN), read from the environment or ./.env.
 v2 runs each agent as a lane user that snbench lanes makes; --lanes runs that many attempts at once.
-compare runs every attempt once per arm, back to back (with --lanes 2, side by side), with the same wording,
+compare runs every attempt once per arm, one after the other, with the same wording,
 each arm's folder first on PATH, and judges the arms on paired first tries.
 --sample 10 runs ten tasks instead of the whole set, an even mix of hard, medium and easy spread over its categories: the same
 ten for every tool, and part of any larger sample. --seed picks another ten, and fixes the order of each pair and each ticket's wording (compare makes one up).
@@ -259,7 +259,7 @@ async function run(opts) {
         const env = { ...agentEnv(adapter, vals, runner), ...toolEnv, ...extra }
         return { ...agent, updateSet: lane.setName, laneDir: vals.LANE_DIR, env: { ...env, PATH: armPath(arm, env.PATH, adapter.name) } }
     }
-    // See dodgy: such an attempt is rerun on fresh records.
+    // See dodgy: such an attempt is rerun on fresh records, unless it left some of its own behind (see drain).
     async function executeAttempt(task, n, label, lane, arm) {
         const tag = `${task.id}${attempts > 1 ? ` #${n}` : ''}${label}`
         // Each arm keeps its own working folders, since both arms run the same task and attempt.
@@ -271,7 +271,7 @@ async function run(opts) {
         await healthy(sn, progress.note)
         let rec = await go()
         stopIfRefused(rec)
-        for (let retry = 1; dodgy(rec) && retry <= 2; retry++) {
+        for (let retry = 1; dodgy(rec) && retry <= 2 && !(lane && rec.teardown_errors.length); retry++) {
             result.discarded.push(rec)
             progress.note(`  ${tag}: ${rec.mcp_errors ? 'MCP server lost' : rec.blocked_by ? `stopped by attempt ${rec.blocked_by}'s rule` : 'instance errors'}, retrying (${retry}/2) ...`)
             await healthy(sn, progress.note)
@@ -295,23 +295,32 @@ async function run(opts) {
     for (const task of list) for (let n = 1; n <= attempts; n++) for (const arm of armOrder(arms, opts.seed, task.id, n)) {
         if (!result.attempts.some((a) => a.task === task.id && a.attempt === n && a.arm === arm.name)) queue.push({ task, n, arm, label: arm.name ? ` [${arm.name}]` : '' })
     }
+    // Attempts at one ticket take turns (taskLocks), so every ticket has its first attempt before any has its second: ticket by
+    // ticket, the last one's attempts would run alone at the end, seven minutes more on a run of two hours.
+    if (isTickets(opts['task-set'])) queue.sort((a, b) => a.n - b.n)
     // --jobs: the temporary lanes are made now and removed when the run ends, however it ends.
     if (jobs) {
         lanes = await createWorkers(sn, runId, Math.max(1, Math.min(jobs, queue.length)), { log: console.log })
         result.lanes = lanes.map((l) => l.user_name)
     }
     try {
-        await drain(queue, lanes, async (item, lane) => {
-            result.attempts.push(await attempt(item.task, item.n, item.label, lane, item.arm))
+        const left = new Set()
+        const held = await drain(queue, lanes, async (item, lane) => {
+            const rec = await attempt(item.task, item.n, item.label, lane, item.arm)
+            result.attempts.push(rec)
             save()
-        })
+            return rec
+        }, { left })
         // One more pass at the end, when an instance that was failing may have recovered.
         const again = [...result.attempts.entries()].filter(([, old]) => old.discounted || dodgy(old))
-        for (const [, old] of again) result.discarded.push(old)
-        await drain(again.map(([i, old]) => ({ task: list.find((t) => t.id === old.task), n: old.attempt, arm: arms.find((a) => a.name === old.arm), label: ` (second pass)${old.arm ? ` [${old.arm}]` : ''}`, i })), lanes, async (item, lane) => {
-            result.attempts[item.i] = await attempt(item.task, item.n, item.label, lane, item.arm)
+        held.push(...await drain(again.map(([i, old]) => ({ task: list.find((t) => t.id === old.task), n: old.attempt, arm: arms.find((a) => a.name === old.arm), label: ` (second pass)${old.arm ? ` [${old.arm}]` : ''}`, i, old })), lanes, async (item, lane) => {
+            result.discarded.push(item.old)
+            const rec = await attempt(item.task, item.n, item.label, lane, item.arm)
+            result.attempts[item.i] = rec
             save()
-        })
+            return rec
+        }, { left }))
+        if (held.length) console.log(`\n  Not run, as an earlier attempt at the ticket left records on the instance (its teardown line says which): ${held.map((x) => `${x.task.id} #${x.n}${x.label}`).join(', ')}.\n  Clear those records, then carry on with --resume ${file}`)
     } finally {
         if (jobs) await removeWorkers(sn, lanes, { log: console.log })
     }

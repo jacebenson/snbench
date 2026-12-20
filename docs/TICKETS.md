@@ -235,13 +235,24 @@ behind a deploy another lane holds:
 | `inbound-email` | putting received mail through the platform | an agent's inbound action or flow may take another attempt's mail |
 | `file-rules` | copying files from requested items to tasks | an agent's rule on attachments may act on another attempt's files |
 
+An attempt also holds its own ticket on its instance, from setup until its records are cleared away, so no two attempts at one ticket
+run at the same time. In the v2.1 run attempts 2 and 3 at `ticket-flow-build` found the flow attempt 1 had just built in another lane and
+copied it. This covers the lanes of a run, the two arms of `compare`, reruns, `bin/prove.mjs` and other runs on the same machine against
+the same instance. It does not cover a run from another machine, a run of an snbench older than this, or attempts at two different
+tickets, which can still see each other's records. A run takes every ticket's first attempt, then every second and so on, which keeps
+lanes busy to the end: worked out from the v2.1 jsn run's own times, 150 attempts on five lanes take about a minute longer than before.
+
+When an attempt's teardown reports an error, its ticket is not attempted again in that run. The run names the attempts it left out and
+carries on with the rest; clear what the teardown line names, then `--resume` runs them.
+
 Until 20 Dec 2026 the v2 tickets also took `deploy`, for every commit and install, and `schema`, for making tables, in case two at once broke
 each other. On an instance they did not. Five attempts at once each made two tables, used them and dropped them in the time one takes, twice
 over, with nothing lost. Two SDK installs at once took as long as one, and commits, app loads and installs from four tickets ran side by side
 for twenty minutes with every score right.
 
 Locks are taken all or none, are per machine (mkdir under the temp folder, like `exclusive`), and
-a held lock is touched every minute, so a lock untouched for an hour belongs to a dead run.
+a held lock is touched every minute, so a lock untouched for an hour belongs to a dead run. All but the ticket's own are shared by
+every instance the machine runs against.
 
 An attempt that a business rule of another attempt refuses anyway, in its setup or its checks, is named in
 `blocked_by` and run again rather than scored.
