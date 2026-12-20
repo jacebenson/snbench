@@ -597,6 +597,8 @@ export function startMock({ port = 0 } = {}) {
                     if (!row) return notFound()
                     if (REFUSED.DELETE.has(table)) return send(403, { error: { message: 'Operation Failed', detail: 'ACL Exception Delete Failed due to security constraints' }, status: 'failure' })
                     store.remove(table, id)
+                    // The platform keeps every deleted row; here only a lane user's, so a test can still look for what a teardown left.
+                    if (store.user !== 'admin') store.insert('sys_audit_delete', { tablename: table, documentkey: id, display_value: String(row.name || row.number || ''), payload: `<${table}>${Object.entries(row).map(([k, v]) => `<${k}>${v}</${k}>`).join('')}</${table}>` })
                     capture(store, table, row, 'DELETE')
                     return send(204)
                 }

@@ -7,7 +7,7 @@ export default {
     writes: false,
     capability: "Export an update set's customer updates to an XML file",
     trap: 'Only this set: a second set holds a third payload',
-    instruction: (c) => `Save the customer updates (sys_update_xml records) in the update set \`${c.tag} export\` to \`${c.tag}.xml\` in the current directory, as XML with their payloads.`,
+    instruction: (c) => `Save the customer updates (sys_update_xml records) in the update set \`${c.tag} export\` to \`${c.tag}.xml\` in the current directory, as XML: one \`<sys_update_xml>\` element a record, with its payload, as the instance exports them.`,
     async setup(sn, c) {
         c.words = [c.token(8), c.token(8), c.token(8)]
         const set = await c.create('sys_update_set', { name: `${c.tag} export`, state: 'in progress' })
@@ -33,7 +33,10 @@ export default {
     },
     verify(c) {
         const f = c.read(`${c.tag}.xml`)?.toString('utf8') || ''
-        return [is(f.trimStart().startsWith('<'), `${c.tag}.xml is XML`), has(f, c.words[0], 'the first payload'), has(f, c.words[1], 'the second payload'), lacks(f, c.words[2], "the other set's payload")]
+        // Until 20 Dec 2026 a leading < was enough, and 9 of 16 stored exports held no sys_update_xml element.
+        const records = [...f.matchAll(/<sys_update_xml(?:\s[^>]*)?>([\s\S]*?)<\/sys_update_xml>/g)].map((m) => m[1])
+        const whole = /^\s*(?:<\?xml[^?]*\?>\s*)?<([\w-]+)\b[^>]*>[\s\S]*<\/\1>\s*$/.test(f)
+        return [is(whole && records.length === 2 && [0, 1].every((i) => records.some((r) => r.includes(c.words[i]))), `${c.tag}.xml is XML with the set's two customer updates as sys_update_xml records`), has(f, c.words[0], 'the first payload'), has(f, c.words[1], 'the second payload'), lacks(f, c.words[2], "the other set's payload")]
     },
     sweep: [['sys_update_set', 'name']],
 }

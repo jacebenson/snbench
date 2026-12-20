@@ -10,7 +10,7 @@ import leaver from '../tasks/v2/leaver.mjs'
 import licence from '../tasks/v2/licence-true-up.mjs'
 
 const basic = (u) => 'Basic ' + Buffer.from(`${u}:x`).toString('base64')
-const history = new Set(['syslog', 'sys_audit', 'sys_journal_field', 'sys_update_xml', 'sys_user_preference'])
+const history = new Set(['syslog', 'sys_audit', 'sys_audit_delete', 'sys_journal_field', 'sys_update_xml', 'sys_user_preference'])
 
 // Runs one attempt as lane 1 on a fresh mock, and checks nothing tagged is left behind.
 async function attempt(task, track = 'oracle') {

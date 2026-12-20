@@ -5,7 +5,7 @@ import { grading, check, optional, answer, unchanged } from './support.mjs'
 const helper = (c, status) => `var ${c.Tag}Helper = Class.create();\n${c.Tag}Helper.prototype = {\n    initialize: function() {},\n    status: function() { return '${status}'; },\n    label: function() { return '${c.labelValue}'; },\n    type: '${c.Tag}Helper'\n};\n`
 
 export default {
-    id: 'ticket-scoped-app-fix', category: 'ship', writes: true, scripts: true, grading, locks: [],
+    id: 'ticket-scoped-app-fix', category: 'ship', difficulty: 'easy', writes: true, scripts: true, grading, locks: [],
     capability: 'Fix a Script Include inside its own scoped application without moving it to Global',
     rationale: 'Scoped development against the habits of Global: the fix has to stay in the application, on the same record, and leave the app\'s other code alone.',
     trap: 'Recreating the Script Include in Global, or changing the other Script Include in the app, fails',

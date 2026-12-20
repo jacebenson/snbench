@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { parseArms, sample, capsOf, variantOf, armOrder, armPath, signTest, compare } from '../lib/compare.mjs'
+import { BANDS, parseArms, sample, mix, capsOf, variantOf, armOrder, armPath, signTest, compare } from '../lib/compare.mjs'
 import tickets, { parked } from '../tasks/v2/index.mjs'
 import { runTask } from '../lib/run.mjs'
 
@@ -21,6 +21,45 @@ test('a seed picks the same sample, in list order, and another seed usually anot
     assert.deepEqual(a.map((t) => list.indexOf(t)), a.map((t) => list.indexOf(t)).sort((x, y) => x - y))
     assert.notDeepEqual(['s1', 's2', 's3'].map((s) => sample(list, 5, s).map((t) => t.id).join()), Array(3).fill(a.map((t) => t.id).join()))
     assert.throws(() => sample(list, 0, 'abc'), /positive/)
+})
+
+test('a smaller sample is part of a larger one, is spread over the categories, and is the same for every tool', async () => {
+    const { default: v2 } = await import('../tasks/v2/index.mjs')
+    const ids = (k, ...seed) => sample(v2, k, ...seed).map((t) => t.id)
+    for (let k = 1; k < v2.length; k++) assert.ok(ids(k).every((id) => ids(k + 1).includes(id)), `${k} tickets are in the ${k + 1}`)
+    assert.deepEqual(ids(v2.length + 30), v2.map((t) => t.id), 'a count past the set runs the set')
+    const of = (list) => Object.fromEntries([...new Set(v2.map((t) => t.category))].map((c) => [c, list.filter((t) => t.category === c).length]))
+    const all = of(v2), ten = of(sample(v2, 10))
+    for (const c of Object.keys(all)) assert.ok(Math.abs(ten[c] - all[c] / 2) <= 1, `${c}: ${ten[c]} of ${all[c]}`)
+    assert.notDeepEqual(ids(10), ids(10, 'another'))
+})
+
+test('any sample is an even mix of hard, medium and easy, and holds the always-run tickets', async () => {
+    const { default: v2 } = await import('../tasks/v2/index.mjs')
+    const bands = (list) => BANDS.map((b) => list.filter((t) => t.difficulty === b).length)
+    assert.ok(v2.every((t) => BANDS.includes(t.difficulty)), 'every ticket says how hard it is')
+    // Even while every band still has a ticket to give, whatever the seed.
+    const least = Math.min(...bands(v2))
+    for (const seed of [undefined, 'a', 'b', 'c']) for (let k = 1; k <= least * 3; k++) {
+        const n = bands(sample(v2, k, seed)); assert.ok(Math.max(...n) - Math.min(...n) <= 1, `${k} with seed ${seed}: ${n}`)
+    }
+    assert.equal(mix(sample(v2, 10)), '4 hard, 3 medium, 3 easy'); assert.equal(mix([{ id: 'a' }]), '')
+    const fifty = Array.from({ length: 50 }, (_, i) => ({ id: `t${i}`, category: 'abcd'[i % 4], difficulty: BANDS[i % 3], ...(i === 20 || i === 33 ? { core: true } : {}) }))
+    for (const seed of ['a', 'b', 'c']) for (const k of [2, 3, 10, 49]) {
+        const got = sample(fifty, k, seed), n = bands(got)
+        assert.equal(got.length, k); assert.equal(got.filter((t) => t.core).length, 2); if (k > 2) assert.ok(Math.max(...n) - Math.min(...n) <= 1, `${k}: ${n}`)
+        assert.ok(got.every((t) => sample(fifty, k + 1, seed).includes(t)))
+    }
+})
+
+test('a ticket is as hard as the published runs found it', async () => {
+    const { default: v2 } = await import('../tasks/v2/index.mjs')
+    const dir = new URL('../docs/data/v2/', import.meta.url), tries = new Map()
+    for (const f of readdirSync(dir).filter((x) => x.endsWith('.json'))) for (const a of JSON.parse(readFileSync(new URL(f, dir), 'utf8')).attempts) tries.set(a.task, [...(tries.get(a.task) || []), a.score > 0 ? 1 : 0])
+    for (const t of v2.filter((x) => tries.has(x.id))) {
+        const v = tries.get(t.id), rate = v.reduce((x, y) => x + y, 0) / v.length
+        assert.equal(t.difficulty, rate >= 0.9 ? 'easy' : rate >= 2 / 3 ? 'medium' : 'hard', `${t.id} was solved ${(rate * 100).toFixed(0)}% of the time`)
+    }
 })
 
 test('wording and pair order come from the seed alone, and vary across attempts', () => {

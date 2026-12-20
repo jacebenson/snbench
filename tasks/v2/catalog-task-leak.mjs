@@ -16,7 +16,7 @@ async function look(sn,seeded) {
 }
 
 export default {
-    id:'ticket-catalog-task-leak', category:'admin', writes:true, grading, locks:[], mock:false, // the Table API drops catalog UI policy action links, which only a server-side insert keeps
+    id:'ticket-catalog-task-leak', category:'admin', difficulty:'medium', writes:true, grading, locks:[], mock:false, // the Table API drops catalog UI policy action links, which only a server-side insert keeps
     capability:'Make a catalog item\'s UI policies, its variable set\'s included, apply on its requested items and catalog tasks without turning them off or scripting around them',
     rationale:'Combines finding the catalog UI policies behind an item, the one its variable set brings among them, and changing only where they apply, judged on the stored policies and their actions.',
     trap:'Turning the policy off or adding a catalog client script hides the symptom; a decoy item with the same fault stays as it is; the variable set brings a second policy with the same fault',
