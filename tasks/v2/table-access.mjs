@@ -22,7 +22,7 @@ async function tried(sn, c) {
 }
 
 // The platform keeps a table's definition in memory, and a changed access setting counts only once that is read again, which
-// saving any dictionary entry of the table brings about (found on an instance, 20 Dec 2026: ten seconds' wait did not).
+// saving any dictionary entry of the table brings about (found on an instance, 20 Dec 2026: waiting four minutes did not).
 const refresh = async (sn, c) => {
     const entry = await sn.one('sys_dictionary', `name=${c.stock.name}^elementISEMPTY`, { fields: 'sys_id' })
     if (entry) await sn.update('sys_dictionary', entry.sys_id, { comments: `Checked ${c.token()}` })

@@ -49,6 +49,8 @@ import setClash from './set-clash.mjs'
 import oldValues from './old-values.mjs'
 import nightlyJob from './nightly-job.mjs'
 import cleanUpRule from './clean-up-rule.mjs'
+import typedPassword from './typed-password.mjs'
+import busySystem from './busy-system.mjs'
 
 const PEOPLE = ['beth.anglin','david.loo','abel.tuter','fred.luddy']
 // Edits the short description as a colleague, impersonated for that one update; with no colleague to hand (the mock), as the harness user.
@@ -310,5 +312,5 @@ const safeguard = {
 export default [updateSet, scopedApp, misrouted, groupEmail, importDuplicates, importDamage, catalogLeak, fieldAcl, release, safeguard, recursiveLoop, scriptedRest, parking, keyLoans, releaseNight, scanFix, appSource, scopedAppFix, missingSla, fixScript, flowHealth, uiPolicy,
     childTable, wrongClass, childAudit, appToApp, tableAccess,
     flowBuild, flowAccess, flowErrors, flowMail, widgetLeak, widgetOptions, portalPage, twoForms, requestFiles, staffLookup,
-    returnDate, loanPicker, importDates, emailReplies, duplicateMachines, feedOverwrites, serverImpact, setClash, oldValues, nightlyJob, cleanUpRule]
+    returnDate, loanPicker, importDates, emailReplies, duplicateMachines, feedOverwrites, serverImpact, setClash, oldValues, nightlyJob, cleanUpRule, typedPassword, busySystem]
 export const parked = [backlog, dispute]

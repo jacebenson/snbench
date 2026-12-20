@@ -6,7 +6,7 @@ each task is graded by checking the instance afterwards. Running the same tasks 
 same model through different tools shows which tool gets work done, how often, and at
 what cost in tokens and time. snbench is written by jsn's two main contributors, and jsn is one of the tools it compares.
 
-[V2](docs/TICKETS.md) is the successor to the original benchmark: 27 tickets so far, growing to 50, that
+[V2](docs/TICKETS.md) is the successor to the original benchmark: 50 tickets that
 each take several operations to finish, in four families (run the platform, build and
 ship through update sets, deliver an app, investigate), graded on the outcome with
 required gates and weighted partial credit, under `tasks/v2/`. Some run over two or three

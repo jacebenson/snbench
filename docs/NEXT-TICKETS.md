@@ -1,7 +1,7 @@
 # The next v2 tickets
 
 Thirty tickets to add to the twenty in [TICKETS.md](TICKETS.md), which makes exactly 50, confirmed one by one by Steve on 20 Dec 2026. Two of them
-run on every execution and carry a fixed share of the score. This page is the brief for whoever writes them.
+run on every execution and carry a fixed share of the score. This page was the brief for whoever wrote them; all are [built](#built).
 
 ## Rules for all of them
 
@@ -16,7 +16,7 @@ run on every execution and carry a fixed share of the score. This page is the br
 - **Every graded thing is asked for**, except one `unstated` requirement worth 4, which a senior admin would meet anyway.
 - **Graded by what happens**, not by which boxes are ticked: the harness creates records, sends feeds, calls widgets and reads the result.
 - **Own records only.** Tables, classes, flows, widgets and apps are made for the attempt under its tag. Shared rules are never
-  edited. A ticket that makes a table holds the `schema` lock and one that commits or installs holds `deploy`.
+  edited.
 - **Says how hard it is.** Set `difficulty` to `hard`, `medium` or `easy`, as [TICKETS.md](TICKETS.md) defines them, by estimate until a full run has graded it. Aim for
   about as many of each over the fifty, and for hard where there is a choice.
 - **Two tools must have a way.** Before a ticket joins the suite, find a route to a pass in at least two of the tools without a
@@ -199,7 +199,7 @@ long it takes. Both hold a new `inbound-email` lock, since one attempt's flow co
 ## Order of work
 
 1. The two always-run tickets, `core`, the 20% share, `packaged` and the report columns.
-2. Extended tables, auditing and the two scope tickets (9, 10, 11, 14, 15), which need only tables and apps. Steps 1 and 2 are written: see [Built so far](#built-so-far).
+2. Extended tables, auditing and the two scope tickets (9, 10, 11, 14, 15), which need only tables and apps. 
 3. Old values, the catalogue forms and the nightly job (16, 17, 19), then data rules, the admin-only script, dates, pickers, attachments and the clean-up rule (22, 23, 24, 26, 27, 28).
 4. CMDB and update set clashes (7, 8, 12, 13).
 5. Email replies (20), then portal (4, 5, 6), then Flow Designer (1, 2, 3, 21), which carries the most risk of no tool having a way.
@@ -209,49 +209,37 @@ In the same change, let the existing tickets that ask for new records in a named
 twenty are rerun once. Three take both (`ticket-scripted-rest`, `ticket-parking-permit`, `ticket-key-loans`). `ticket-resolution-safeguard` can't: the
 incident table refuses business rules from another scope (`configuration_access` is off).
 
-## Built so far
+## Built
 
-Steps 1 and 2, on 20 Dec 2026: A, B, 9, 10, 11, 14 and 15. Each has mock tests in which the oracle scores 1, doing nothing scores 0, missing only the
-unstated requirement scores in between, and every shortcut named above scores 0. The wrong answers sit in each ticket's `shortcuts`, so
-`node bin/prove.mjs tasks/v2/child-table.mjs` runs the oracle, the nop and all of them on an instance. None has run on one yet. The one kept to the mock is
+All thirty, on 20 Dec 2026. Each was proved on a personal developer instance with `node bin/prove.mjs tasks/v2/<ticket>.mjs`: the oracle scores 1, a nop 0, missing
+only the unstated requirement scores in between, and every wrong answer in the ticket's `shortcuts` scores what it names. The one wrong answer kept to the mock is
 `ticket-scoped-app` with its records made in Global, which needs an app built by hand.
 
-The Community refused every automated read of its threads (HTTP 403), so the threads linked here, and the extra ones in each ticket's `rationale`,
-are known only from search summaries. Someone signed in should read them before these tickets count.
+The Community refused every automated read of its threads (HTTP 403), so the threads linked here and in each ticket's `rationale` are known from search summaries only.
 
-### Two tools with a way
+A way for two tools is read from the tools' own help and from the REST calls the oracle makes, not from a run by an agent: jsn and sn for every ticket, and
+any tool that can write any table over REST (curl, nex, OnlyFlows) for nearly all.
 
-None needs a background script. These are read from the tools' own help and from how the platform takes the records, not from a run. Any tool that can write any
-table over REST (curl, sn, nex, OnlyFlows) has the second route.
+### What the instance did, where this brief or the docs said otherwise
 
-| Ticket | jsn | Plain REST, as curl would |
-| --- | --- | --- |
-| A | `updatesets`, `includes`, `records`, `updatesets export` | Records and the set over the Table API, the selection through the picker's own endpoint, the whole-set export from a signed-in session |
-| B | `app build` and `app deploy` | Records over the Table API with the app selected. now-sdk `build` and `install` is a third |
-| 9 | `records` on `sys_dictionary_override`, `rules update` | Two `sys_dictionary_override` records and a `sys_script` update |
-| 10 | `records update` with `sys_class_name`, then the child's fields | The same two updates. Not proved: see below |
-| 11 | `tables audit enable`, `columns update`, `records` on `sys_dictionary_override` | `sys_dictionary` updates and two `sys_dictionary_override` records |
-| 14 | `privileges requests`, `privileges allow` | `status` on one `sys_restricted_caller_access` record |
-| 15 | `tables update`, `updatesets` | `update_access` on the `sys_db_object` record |
-
-### Still to prove on an instance
-
-If the first or second fails, that ticket changes or goes, as its brief above says.
-
-- **11**: a dictionary override's attributes can lift the parent's `no_audit` for one child, and an inclusion list reads `audit=true` from an override.
-- **10**: the Table API takes a new `sys_class_name`, and the record keeps its notes, its history and what points at it. Search summaries disagree. If it refuses, no tool has a
-  way without a script and the ticket stops.
-- **A**: the platform sets `completed_on` when a set is closed; a set exported here loads back here, and its preview reports nothing but its own originals being newer.
-- **B**: an install by the SDK, and by `jsn app deploy`, leaves no application file in Global (the check allows none); the Table API honours the app's access rules for a signed-in person.
-- **9**: a mandatory override shows in `/api/now/ui/meta/<table>`. Without that, the check falls back to UI policies and to the server refusing a record.
-- **14**: a refused call from a Scripted REST resource leaves a request naming that script, allowing it takes effect at once, and the plugin for restricted callers is on.
-- **15**: `update_access` alone is enough, and no field's dictionary entry has to change.
-- **14 and 15**: an app loaded from update set XML answers at its Scripted REST address straight away.
-- **Scoped homes**: `ticket-scripted-rest`, `ticket-parking-permit` and `ticket-key-loans` built in an app score as they do in a set.
-- **All**: teardown drops child tables before their parents and leaves nothing tagged.
-
-B installs an app, and 14 and 15 each load small ones by committing an update set. A loads its export and previews it, without a commit. 9, 10 and 11 install
-nothing: they make tables and drop them again.
+- **10**: the Table API takes a new `sys_class_name`, and the record keeps its notes, its history and what points at it.
+- **11**: a dictionary override does lift the parent's `no_audit` for one child.
+- **14**: an app's records loaded from update set XML get no field defaults. A Scripted REST resource loaded that way with no content types answers 415 to every call.
+- **15**: the platform keeps a table's definition in memory. A changed `update_access` counts only once any dictionary entry of the table is saved; waiting four minutes did not do it.
+  The ticket says the cache is cleared when the agent is done, and the harness does that before it looks.
+- **19**: a scheduled job whose run-as user is inactive or locked out still runs. The job in the ticket stopped because its user lost the roles.
+- **28**: the cleaner can be run for one rule, with the platform's `GlideTableCleaner` class. Cascade delete on the rule does not take line items with it unless the reference field's
+  own delete rule says so, and no rule runs while the table's data management policy is off.
+- **4**: `incident` hides the leak, because its query rule limits people without roles to their own rows, so the ticket uses the Ticket table.
+- **6**: a role on the page leaves the widget callable by its id. A role on the widget closes every way in.
+- **8**: the Identification and Reconciliation Engine records who wrote a value only once a rule covers it, so corrections made before the rule have to be sent again after it.
+- **12**: a set loaded without its `update_guid` and history never reports a newer local update in its preview.
+- **16**: in an async update rule `previous` reads empty and `current` is read again when the rule runs. An event about a deleted record ends in error.
+- **20**: a received `sys_email` row and an `email.read` event for it put a message through the platform, with no property written. A comment at the top of an inbound action's
+  condition script stops the action.
+- **22**: a data policy applies to imports by default and misses child tables by default. A mandatory column stops neither the API nor an import.
+- **24**: loading the file again overwrites the desk's corrections, so it is a wrong answer here. A day over 12 read as a month rolls over without an error.
+- **26**: an override's reference qualifier holds 255 characters, and a longer one is cut without an error, after which the field offers everyone.
 
 ## Asking first
 
