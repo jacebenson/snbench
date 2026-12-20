@@ -3,7 +3,7 @@ import { deleteWhere, int } from '../../lib/fixtures.mjs'
 import { instanceNow } from '../../lib/run.mjs'
 import { grading, check, optional, answer, fields, same, CATCH_UP } from './support.mjs'
 import { makeTable } from './seed.mjs'
-import { until, ownSets, madeHere, dropAll } from './attempt.mjs'
+import { until, madeHere, dropAll } from './attempt.mjs'
 
 // A day as the instance writes it, so many days before another.
 export const daysBefore = (day, n) => new Date(Date.parse(`${day}T00:00:00Z`) - n * 86400000).toISOString().slice(0, 10)
@@ -118,7 +118,6 @@ export default {
         return say(c, `${c.Tag} Unread meters also ran as Dana and now runs as the service account.`)
     },
     async verify(c, text, sn) {
-        await ownSets(sn, c)
         const job = await sn.get('sysauto_script', c.job.sys_id) || await sn.one('sysauto_script', `name=${c.Tag} Nightly meter totals`)
         const left = await sn.query(c.totals, 'ORDERBYu_day')
         const yesterday = daysBefore((await instanceNow(sn)).slice(0, 10), 1)

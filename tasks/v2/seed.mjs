@@ -3,7 +3,7 @@
 // it with dropTables in its teardown.
 import { randomBytes } from 'node:crypto'
 import { client } from '../../lib/sn.mjs'
-import { deleteWhere } from '../../lib/fixtures.mjs'
+import { deleteWhere, ownApps } from '../../lib/fixtures.mjs'
 
 const tableId = async (sn, name) => (await sn.one('sys_db_object', `name=${name}`, { fields: 'sys_id' }))?.sys_id
 
@@ -82,8 +82,10 @@ export async function dropTables(sn, c) {
         await deleteWhere(sn, 'sys_number', `categoryIN${list}`)
     }
     for (const id of roles) { names.push(`sys_user_role_${id}`); await deleteWhere(sn, 'sys_group_has_role', `role=${id}`); await deleteWhere(sn, 'sys_user_has_role', `role=${id}`); await sn.del('sys_user_role', id) }
-    for (const t of order) await sn.del('sys_db_object', t.sys_id)
-    if (order.length) for (const table of ['sys_dictionary', 'sys_documentation', 'sys_choice']) await deleteWhere(sn, table, `nameIN${order.map((t) => t.name).join(',')}`)
-    for (const t of order) if (await sn.query(t.name, '', { fields: 'sys_id', limit: 1 }).then(() => true, (e) => e.status !== 400)) throw new Error(`Table ${t.name} still answers after its sys_db_object row was deleted`)
+    // A table in an app the agent made refuses this delete, and goes when the attempt's teardown removes the app.
+    const apps = new Set((await ownApps(sn, c)).map((a) => a.sys_id)), drop = order.filter((t) => !apps.has(t.sys_scope))
+    for (const t of drop) await sn.del('sys_db_object', t.sys_id)
+    if (drop.length) for (const table of ['sys_dictionary', 'sys_documentation', 'sys_choice']) await deleteWhere(sn, table, `nameIN${drop.map((t) => t.name).join(',')}`)
+    for (const t of drop) if (await sn.query(t.name, '', { fields: 'sys_id', limit: 1 }).then(() => true, (e) => e.status !== 400)) throw new Error(`Table ${t.name} still answers after its sys_db_object row was deleted`)
     await forget(sn, c, names)
 }

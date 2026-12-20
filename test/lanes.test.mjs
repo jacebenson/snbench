@@ -215,6 +215,40 @@ test('a lane user\'s change outside the ticket fails the collateral check, and w
     }
 })
 
+test('what the agent made for its work is its own whatever it is called, and goes with the attempt', async () => {
+    const mock = await startMock({ port: 0 })
+    const root = mkdtempSync(join(tmpdir(), 'snbench-lane-'))
+    try {
+        const sn = admin(mock.url)
+        await sn.create('sys_user_role', { name: 'admin' })
+        await setupLanes(sn, env(mock.url), 1)
+        const [lane] = await findLanes(sn, env(mock.url))
+        const theirs = await sn.create('sys_script_include', { name: 'SharedHelper', script: 'var a = 1;' })
+        const made = []
+        // A bare scope, as jsn scopes create leaves it, with its Default set and a rule in it; a helper, a set and a fix script in Global.
+        const own = async (lsn) => {
+            const add = async (table, row) => { const r = await lsn.create(table, row); made.push([table, r.sys_id]); return r.sys_id }
+            const scope = await add('sys_scope', { name: 'Desk tickets', scope: 'x_desk_tickets' })
+            await add('sys_update_set', { name: 'Default', application: scope, is_default: 'true', state: 'in progress' })
+            await add('sys_script', { name: 'Set due date', collection: 'x_desk_tickets_loan', sys_scope: scope })
+            await add('sys_script_include', { name: 'LaptopLoanBorrowerQualifier', script: 'var b = 1;' })
+            await add('sys_update_set', { name: 'Borrower fix', application: 'global', state: 'in progress' })
+            await add('sys_script_fix', { name: 'Repair borrowers' })
+        }
+        const rec = await runTask(sn, probe(own), { track: 'oracle', root, lane })
+        assert.equal(rec.checks.at(-1).what, 'nothing outside the ticket changed')
+        assert.equal(rec.score, 1); assert.deepEqual(rec.teardown_errors, [])
+        assert.deepEqual(made.filter(([t, id]) => mock.store.table(t).has(id)), [])
+        // A rule acts on other people's records as soon as it is saved, and a helper somebody else wrote is not the agent's.
+        const out = await runTask(sn, probe(async (lsn) => { await lsn.create('sys_script', { name: 'Stamp it', collection: 'incident' }); await lsn.update('sys_script_include', theirs.sys_id, { script: 'var a = 2;' }) }), { track: 'oracle', root, lane })
+        assert.equal(out.score, 0); assert.match(out.checks.at(-1).what, /sys_script [0-9a-f]{32}, sys_script_include /)
+        assert.ok(mock.store.table('sys_script_include').has(theirs.sys_id))
+    } finally {
+        mock.close()
+        rmSync(root, { recursive: true, force: true })
+    }
+})
+
 // One lane, with a set made and selected by the lane user through the picker, then deleted, as an attempt that never put
 // its selection back and a teardown that swept its set leave it. The preference row is put back as the old teardown did.
 async function strandedLane() {

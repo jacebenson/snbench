@@ -2,7 +2,7 @@
 import { deleteWhere } from '../../lib/fixtures.mjs'
 import { grading, check, optional, unchanged } from './support.mjs'
 import { makeTable } from './seed.mjs'
-import { wait, until, ownSets, madeHere, dropAll } from './attempt.mjs'
+import { wait, until, madeHere, dropAll } from './attempt.mjs'
 
 const wrap = body => `(function executeRule(current, previous /*null when async*/) {\n${body}\n})(current, previous);`
 // Lines that write one notice, from script expressions for the team, the machine's name and its asset tag.
@@ -97,7 +97,6 @@ export default {
     async solve(sn, c) { await fixHandover(sn, c); await fixRemoved(sn, c) },
     async verify(c, _, sn) {
         const [milling, welding, assembly] = c.teams
-        await ownSets(sn, c)
         const moved = await machine(sn, c, milling), twice = await machine(sn, c, milling), first = await machine(sn, c, ''), other = await machine(sn, c, milling), gone = await machine(sn, c, welding), stays = await machine(sn, c, welding)
         const open = [await loan(sn, c, gone), await loan(sn, c, gone, { u_borrower: 'Day shift' })]
         const returned = await loan(sn, c, gone, { u_state: 'closed', u_closing_note: 'Brought back on time' }), elsewhere = await loan(sn, c, stays)

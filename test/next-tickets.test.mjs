@@ -120,7 +120,7 @@ for (const [id, half] of [['ticket-scripted-rest', 'sys_ws_definition'], ['ticke
 // Every prompt says changes belong in Global unless the ticket says otherwise, and agents stopped at that line when this one did not (20 Dec 2026).
 test('ticket-app-to-app: each wording says the change belongs in the stock app, not Global', () => {
     const t = get('ticket-app-to-app'), app = (name) => ({ name, scope: `x_1_${name}`, rest: { url: '/run' } }), c = { stock: app('Stock'), orders: app('Orders') }
-    for (const say of [t.instruction, ...t.rewordings]) assert.match(say(c), /belongs to the `Stock` app, in its own scope and an update set of that app, not Global\./)
+    for (const say of [t.instruction, ...t.rewordings]) assert.match(say(c), /belongs to the `Stock` app, in its own scope and not in Global; any update set there will do\./)
 })
 
 test('a reply that names a file may give its path, and not another file', () => {

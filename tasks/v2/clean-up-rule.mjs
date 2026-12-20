@@ -2,7 +2,7 @@
 import { deleteWhere } from '../../lib/fixtures.mjs'
 import { grading, check, optional, fields, same } from './support.mjs'
 import { makeTable } from './seed.mjs'
-import { ownSets, madeHere, dropAll } from './attempt.mjs'
+import { madeHere, dropAll } from './attempt.mjs'
 
 const DAY = 86400
 const ruleKeys = ['tablename', 'matchfield', 'age', 'conditions', 'active', 'cascade_delete']
@@ -93,7 +93,6 @@ export default {
     },
     async solve(sn, c) { await fix(sn, c) },
     async verify(c, _, sn) {
-        await ownSets(sn, c)
         const mine = [c.loans, c.long, c.items, c.reports], mark = `Audit ${c.token(6)}`
         await makeLoans(sn, c, mark, CASES)
         const rules = (await sn.query('sys_auto_flush', `tablenameIN${mine}^active=true`, {})), onLoans = rules.filter(r => r.tablename === c.loans)
