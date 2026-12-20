@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { execFile } from 'node:child_process'
+import { execFile, execFileSync } from 'node:child_process'
 import { promisify } from 'node:util'
 import { mkdtempSync, rmSync, readFileSync, mkdirSync, writeFileSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -75,6 +75,18 @@ test('a lane is held by one process; a dead holder\'s lane comes free', async ()
         releaseLane(other)
     } finally {
         releaseLane(lane)
+    }
+})
+
+test('a run that let a lane go leaves it alone when it exits, if another run has it', () => {
+    const lanes = new URL('../lib/lanes.mjs', import.meta.url).href, user_name = `snb_lane${rand()}`
+    const dir = join(tmpdir(), `snbench-lane-lanes.invalid-${user_name}.lock`)
+    const script = `import { writeFileSync, mkdirSync } from 'node:fs'; import { holdLane, releaseLane } from '${lanes}'; const lane = { user_name: '${user_name}', sn: { instance: 'http://lanes.invalid' } }; holdLane(lane); releaseLane(lane); mkdirSync('${dir}'); writeFileSync('${dir}/pid', '${process.pid}'); releaseLane(lane)`
+    try {
+        execFileSync(process.execPath, ['--input-type=module', '-e', script])
+        assert.equal(readFileSync(join(dir, 'pid'), 'utf8'), String(process.pid))
+    } finally {
+        rmSync(dir, { recursive: true, force: true })
     }
 })
 
