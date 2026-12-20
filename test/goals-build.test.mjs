@@ -17,7 +17,7 @@ for (const goal of [parking, keyLoans]) {
     test(`${goal.id}: has the goal shape and is in the v2 set`, () => {
         assert.ok(tickets.includes(goal))
         assert.equal(goal.category, 'ship'); assert.equal(goal.writes, true); assert.equal(goal.mock, false)
-        assert.equal(goal.grading.version, 'required-optional-v3')
+        assert.equal(goal.grading.version, 'required-optional-v4')
         for (const k of ['capability', 'rationale', 'trap', 'unstated']) assert.ok(typeof goal[k] === 'string' && goal[k].length > 20, k)
         for (const k of ['instruction', 'setup', 'solve', 'verify', 'teardown']) assert.equal(typeof goal[k], 'function', k)
         assert.ok(Array.isArray(goal.locks) && Array.isArray(goal.sweep) && goal.sweep.length)
@@ -50,7 +50,7 @@ test('ticket-parking-permit: three sessions, a gate after the first two, and eac
 })
 
 test('ticket-key-loans: takes the schema lock and names the table with the tag', () => {
-    assert.deepEqual(keyLoans.locks, ['schema'])
+    assert.deepEqual(keyLoans.locks, [])
     assert.match(keyLoans.instruction(context()), /`u_snbtest01_key_loan`/)
     assert.match(keyLoans.instruction(context()), /new update set named `snbtest01 keys`/)
     for (const say of [keyLoans.instruction, ...keyLoans.rewordings]) assert.match(say(context()), /a bar chart report of open loans by key type/, 'the chart the check wants is stated')

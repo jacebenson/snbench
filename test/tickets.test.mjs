@@ -46,14 +46,28 @@ test('version names are canonical and v1 remains the pre-qualification default',
     assert.deepEqual(taskSet('tickets-v1').tasks,taskSet('v2').tasks)
 })
 
+test('every v2 ticket is whole: a category, a difficulty, known locks, and wrong answers bin/prove.mjs can run', () => {
+    const tickets = taskSet('v2').tasks, KNOWN = ['atf', 'incident-rules', 'inbound-email', 'file-rules']
+    assert.equal(new Set(tickets.map((t) => t.id)).size, tickets.length)
+    for (const t of tickets) {
+        assert.ok(['ship', 'admin', 'app', 'investigate'].includes(t.category), `${t.id}: ${t.category}`)
+        assert.ok(['easy', 'medium', 'hard'].includes(t.difficulty), `${t.id}: ${t.difficulty}`)
+        for (const lock of t.locks || []) assert.ok(KNOWN.includes(lock), `${t.id}: ${lock}`)
+        for (const s of t.shortcuts || []) {
+            assert.ok(s.what && typeof s.solve === 'function', `${t.id}: ${s.what}`)
+            assert.ok(s.score === undefined || (s.score >= 0 && s.score <= 1), `${t.id}: ${s.what}`)
+        }
+    }
+})
+
 test('v2 tickets are the default list, and v1 keeps the 48 operation tasks', async () => {
     const exec = promisify(execFile)
     const old = await exec(process.execPath, [bin, 'list', '--task-set', 'v1'])
     assert.equal(old.stdout.trim().split('\n').length, 48)
     const v2 = await exec(process.execPath, [bin, 'list', '--task-set', 'v2'])
     assert.equal((await exec(process.execPath, [bin, 'list'])).stdout, v2.stdout)
-    // At most 20 tickets in the suite (Steve, 6 Dec 2026); parked ones keep their files and tests but leave the list.
-    assert.equal(v2.stdout.trim().split('\n').filter((l) => !l.startsWith(' ')).length, 20) // each ticket's indented line lists its checks' capabilities
+    // Exactly 50 (Steve, 20 Dec 2026); parked ones keep their files and tests but leave the list.
+    assert.equal(v2.stdout.trim().split('\n').filter((l) => !l.startsWith(' ')).length, 50) // each ticket's indented line lists its checks' capabilities
     for (const id of [...LISTED,'ticket-recursive-br-loop','ticket-scoped-app-fix','ticket-scripted-rest','ticket-import-damage']) assert.match(v2.stdout, new RegExp(id))
     for (const id of ['ticket-outage','ticket-licence-true-up','ticket-vendor-app','ticket-repair-backlog','ticket-leaver','ticket-resolve-workaround','ticket-disputed-change']) assert.ok(!v2.stdout.includes(id), `${id} is parked`)
     assert.ok(!/^query-filtered/m.test(v2.stdout))
@@ -63,7 +77,7 @@ test('v2 tickets are the default list, and v1 keeps the 48 operation tasks', asy
 test('the pilot tickets carry the v2 shape: a family, the unstated requirement, and a capability on every check', async () => {
     for (const t of pilot) {
         assert.ok(['admin','ship','investigate'].includes(t.category),t.id)
-        assert.equal(t.grading.version,'required-optional-v3')
+        assert.equal(t.grading.version,'required-optional-v4')
         for (const k of ['capability','rationale','trap','unstated']) assert.ok(t[k],`${t.id} ${k}`)
     }
     const {mock,sn,lane}=await instance(), root=mkdtempSync(join(tmpdir(),'snbench-pilot-shape-'))
@@ -81,7 +95,8 @@ test('the pilot tickets carry the v2 shape: a family, the unstated requirement, 
 test('the CLI runs and resumes the pilot tickets in a lane, records provenance, and refuses cross-suite resume', async () => {
     const mock=await startMock({port:0}), cwd=mkdtempSync(join(tmpdir(),'snbench-tickets-cli-'))
     seed(mock)
-    const env={...process.env,SNB_INSTANCE:mock.url,SNB_USER:'any',SNB_PASSWORD:'thing'}
+    // A folder of its own for the ticket locks, which a live run on this machine may be holding.
+    const env={...process.env,TMPDIR:cwd,SNB_INSTANCE:mock.url,SNB_USER:'any',SNB_PASSWORD:'thing'}
     const exec=promisify(execFile), run=['run','--task-set','v2','--track','oracle','--tasks',LISTED.join(',')]
     try {
         const lanes=await exec(process.execPath,[bin,'lanes','--count','1'],{cwd,env,timeout:10000})
@@ -89,7 +104,7 @@ test('the CLI runs and resumes the pilot tickets in a lane, records provenance, 
         const {stdout}=await exec(process.execPath,[bin,...run],{cwd,env,timeout:30000})
         const file=/Results: (.+)/.exec(stdout)[1]
         const data=JSON.parse(readFileSync(file,'utf8'))
-        assert.equal(data.task_set,'v2');assert.equal(data.grading_version,'required-optional-v3');assert.deepEqual(data.lanes,['snb_lane1'])
+        assert.equal(data.task_set,'v2');assert.equal(data.grading_version,'required-optional-v4');assert.deepEqual(data.lanes,['snb_lane1'])
         assert.deepEqual(data.attempts.map(a=>a.task),LISTED)
         assert.ok(data.attempts.every(a=>a.score===1 && a.lane==='snb_lane1'),JSON.stringify(data.attempts.filter(a=>a.score!==1)))
         assert.match(stdout,/Ticket score: 100.0%/)

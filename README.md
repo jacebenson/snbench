@@ -6,10 +6,10 @@ each task is graded by checking the instance afterwards. Running the same tasks 
 same model through different tools shows which tool gets work done, how often, and at
 what cost in tokens and time. snbench is written by jsn's two main contributors, and jsn is one of the tools it compares.
 
-[V2](docs/TICKETS.md) is the successor to the original benchmark: twenty tickets that
+[V2](docs/TICKETS.md) is the successor to the original benchmark: 50 tickets that
 each take several operations to finish, in four families (run the platform, build and
 ship through update sets, deliver an app, investigate), graded on the outcome with
-required gates and weighted partial credit, under `tasks/v2/`. One of them runs over three
+required gates and weighted partial credit, under `tasks/v2/`. Some run over two or three
 fresh agent sessions. It is the default task set; `--task-set v1` runs the original tasks, and
 `--task-set traps` runs four more tickets, scored apart, on platform traps ([docs/TICKETS.md](docs/TICKETS.md)). v2 runs each agent as a lane user
 that `snbench lanes` makes, and `--lanes 3` runs three attempts at once, each lane waiting
@@ -104,8 +104,8 @@ node bin/snbench.mjs run --adapter jsn --model sonnet --sample 10 --attempts 3
 ```
 
 The ten are an even mix of hard, medium and easy, spread over the categories, and every tool gets the same ones, so their
-scores can be set side by side. `docs/TICKETS.md` says which ticket is which. A sample always holds the always-run tickets, once
-the set has them, and they make up 20% of the score whatever the size of the run. Ten are always part of the twenty a larger sample picks, and `--resume <result.json> --sample 20`
+scores can be set side by side. `docs/TICKETS.md` says which ticket is which. A sample always holds the two always-run tickets,
+`ticket-update-set` and `ticket-scoped-app`, and they make up 20% of the score whatever the size of the run. Ten are always part of the twenty a larger sample picks, and `--resume <result.json> --sample 20`
 carries a run of ten on to twenty. `--seed` picks a different ten. A report of runs that did not attempt the same tickets says so.
 
 Fewer tickets cost less and tell less. On the 13 to 17 Dec 2026 runs, at three attempts a ticket, the

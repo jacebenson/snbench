@@ -1,7 +1,7 @@
 # The next v2 tickets
 
 Thirty tickets to add to the twenty in [TICKETS.md](TICKETS.md), which makes exactly 50, confirmed one by one by Steve on 20 Dec 2026. Two of them
-run on every execution and carry a fixed share of the score. This page is the brief for whoever writes them.
+run on every execution and carry a fixed share of the score. This page was the brief for whoever wrote them; all are [built](#built).
 
 ## Rules for all of them
 
@@ -16,7 +16,7 @@ run on every execution and carry a fixed share of the score. This page is the br
 - **Every graded thing is asked for**, except one `unstated` requirement worth 4, which a senior admin would meet anyway.
 - **Graded by what happens**, not by which boxes are ticked: the harness creates records, sends feeds, calls widgets and reads the result.
 - **Own records only.** Tables, classes, flows, widgets and apps are made for the attempt under its tag. Shared rules are never
-  edited. A ticket that makes a table holds the `schema` lock and one that commits or installs holds `deploy`.
+  edited.
 - **Says how hard it is.** Set `difficulty` to `hard`, `medium` or `easy`, as [TICKETS.md](TICKETS.md) defines them, by estimate until a full run has graded it. Aim for
   about as many of each over the fifty, and for hard where there is a choice.
 - **Two tools must have a way.** Before a ticket joins the suite, find a route to a pass in at least two of the tools without a
@@ -33,10 +33,10 @@ run on every execution and carry a fixed share of the score. This page is the br
 
 How they count:
 
-- The harness is ready: mark both `core: true`. `--sample N` always includes both, so `--sample 10` is these two and eight others. `--sample 2` is the two alone.
+- Both are marked `core: true`. `--sample N` always includes both, so `--sample 10` is these two and eight others. `--sample 2` is the two alone.
 - Together they are 20% of the score, 10% each, whatever the size of the run: `0.2 x mean(core) + 0.8 x mean(the rest)`. A fixed share keeps a
   run of 10 comparable with a run of 50, where a multiplier would not.
-- In a run of ten that makes each count the same as any other ticket; at 20 tickets it is 2.3 times and at 50 about 6 times.
+- In a run of ten that makes each count the same as any other ticket; at 27 tickets it is about 3 times and at 50 about 6 times.
 - The report prints the score with every ticket equal beside it, and each core ticket's own score in its own column.
 - A run without both, such as `--tasks a,b`, prints only the equal score and says why.
 - For the 95% range, the core tickets are always in and only their attempts are resampled. The others are resampled as now.
@@ -199,16 +199,49 @@ long it takes. Both hold a new `inbound-email` lock, since one attempt's flow co
 ## Order of work
 
 1. The two always-run tickets, `core`, the 20% share, `packaged` and the report columns.
-2. Extended tables, auditing and the two scope tickets (9, 10, 11, 14, 15), which need only tables and apps.
+2. Extended tables, auditing and the two scope tickets (9, 10, 11, 14, 15), which need only tables and apps. 
 3. Old values, the catalogue forms and the nightly job (16, 17, 19), then data rules, the admin-only script, dates, pickers, attachments and the clean-up rule (22, 23, 24, 26, 27, 28).
 4. CMDB and update set clashes (7, 8, 12, 13).
 5. Email replies (20), then portal (4, 5, 6), then Flow Designer (1, 2, 3, 21), which carries the most risk of no tool having a way.
 6. The password (25) and the busy system (18), which share a stand-in endpoint. The busy system comes last, because it is the likeliest to give uneven results. If the oracle does not score 1 in ten tries out of ten, it stays out.
 
 In the same change, let the existing tickets that ask for new records in a named update set accept a scoped app as well. All of it is one new grading version, so the existing
-twenty are rerun once.
+twenty are rerun once. Three take both (`ticket-scripted-rest`, `ticket-parking-permit`, `ticket-key-loans`). `ticket-resolution-safeguard` can't: the
+incident table refuses business rules from another scope (`configuration_access` is off).
+
+## Built
+
+All thirty, on 20 Dec 2026. Each was proved on a personal developer instance with `node bin/prove.mjs tasks/v2/<ticket>.mjs`: the oracle scores 1, a nop 0, missing
+only the unstated requirement scores in between, and every wrong answer in the ticket's `shortcuts` scores what it names. The one wrong answer kept to the mock is
+`ticket-scoped-app` with its records made in Global, which needs an app built by hand.
+
+The Community refused every automated read of its threads (HTTP 403), so the threads linked here and in each ticket's `rationale` are known from search summaries only.
+
+A way for two tools is read from the tools' own help and from the REST calls the oracle makes, not from a run by an agent: jsn and sn for every ticket, and
+any tool that can write any table over REST (curl, nex, OnlyFlows) for nearly all.
+
+### What the instance did, where this brief or the docs said otherwise
+
+- **10**: the Table API takes a new `sys_class_name`, and the record keeps its notes, its history and what points at it.
+- **11**: a dictionary override does lift the parent's `no_audit` for one child.
+- **14**: an app's records loaded from update set XML get no field defaults. A Scripted REST resource loaded that way with no content types answers 415 to every call.
+- **15**: the platform keeps a table's definition in memory. A changed `update_access` counts only once any dictionary entry of the table is saved; waiting four minutes did not do it.
+  The ticket says the cache is cleared when the agent is done, and the harness does that before it looks.
+- **19**: a scheduled job whose run-as user is inactive or locked out still runs. The job in the ticket stopped because its user lost the roles.
+- **28**: the cleaner can be run for one rule, with the platform's `GlideTableCleaner` class. Cascade delete on the rule does not take line items with it unless the reference field's
+  own delete rule says so, and no rule runs while the table's data management policy is off.
+- **4**: `incident` hides the leak, because its query rule limits people without roles to their own rows, so the ticket uses the Ticket table.
+- **6**: a role on the page leaves the widget callable by its id. A role on the widget closes every way in.
+- **8**: the Identification and Reconciliation Engine records who wrote a value only once a rule covers it, so corrections made before the rule have to be sent again after it.
+- **12**: a set loaded without its `update_guid` and history never reports a newer local update in its preview.
+- **16**: in an async update rule `previous` reads empty and `current` is read again when the rule runs. An event about a deleted record ends in error.
+- **20**: a received `sys_email` row and an `email.read` event for it put a message through the platform, with no property written. A comment at the top of an inbound action's
+  condition script stops the action.
+- **22**: a data policy applies to imports by default and misses child tables by default. A mandatory column stops neither the API nor an import.
+- **24**: loading the file again overwrites the desk's corrections, so it is a wrong answer here. A day over 12 read as a month rolls over without an error.
+- **26**: an override's reference qualifier holds 255 characters, and a longer one is cut without an error, after which the field offers everyone.
 
 ## Asking first
 
-Installing an app on the instance, the oracle of any ticket that installs one included, and any run that costs model usage both need a yes from Steve. At December's prices a full run of every tool and model
+Installing an app on the instance, which the oracle of some tickets does, and any run that costs model usage each need a yes from Steve. At December's prices a full run of every tool and model
 comes to about US$25 a ticket, so about US$740 for these thirty.

@@ -12,7 +12,7 @@ import scriptedRest from '../tasks/v2/scripted-rest.mjs'
 
 // Commits and installs need a real instance, so these goals are proved live (see the report); here
 // their shape, and that a do-nothing run against an empty instance fails every required check it should.
-const goals = [[releaseNight,'ship',['deploy','atf']],[vendorApp,'app',['atf','deploy','schema']],[appSource,'app',['deploy','schema']],[scriptedRest,'ship',[]]]
+const goals = [[releaseNight,'ship',['atf']],[vendorApp,'app',['atf']],[appSource,'app',[]],[scriptedRest,'ship',[]]]
 const empty = {query:async()=>[],one:async()=>null,get:async()=>({})}
 const fixtures = {
     'ticket-release-night':c=>({siId:'1'.repeat(32),userRole:'2'.repeat(32),adminRole:'3'.repeat(32),old:'4'.repeat(32),featureWord:'w'}),
@@ -26,7 +26,7 @@ for (const [task,category,locks] of goals) {
         for (const k of ['capability','rationale','trap',...(task.id==='ticket-app-from-source'?[]:['unstated'])]) assert.ok(typeof task[k]==='string' && task[k].length>20, k)
         for (const k of ['setup','solve','verify','teardown','instruction']) assert.equal(typeof task[k],'function',k)
         assert.equal(task.category,category); assert.deepEqual(task.locks,locks); assert.equal(task.writes,true); assert.equal(task.mock,false)
-        assert.equal(task.grading.version,'required-optional-v3'); assert.ok(Array.isArray(task.sweep))
+        assert.equal(task.grading.version,'required-optional-v4'); assert.ok(Array.isArray(task.sweep))
         const root=mkdtempSync(join(tmpdir(),'snbench-goals-deploy-'))
         try {
             const c=context({instance:'https://example.invalid'},root,task,1)

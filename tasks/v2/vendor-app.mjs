@@ -43,6 +43,8 @@ export async function removeApp(sn, app, tables) {
         const r=await sn.exec(`var gr = new GlideRecord('sys_db_object');\nif (!gr.get('name', '${t}')) return 'dropped';\nnew TableDrop().drop('${t}', gr);\nvar left = new GlideRecord('sys_db_object');\nif (left.get('name', '${t}')) { left.setWorkflow(false); left.deleteRecord(); }\nreturn new GlideRecord('sys_db_object').get('name', '${t}') ? 'left' : 'dropped';`)
         if(r!=='dropped') throw new Error(`The table ${t} was not dropped`)
     })
+    // Choices are the one part of a table that is no application file, so nothing below would find them.
+    for(const t of tables) await step(()=>deleteWhere(sn,'sys_choice',`name=${t}`))
     for(const r of await sn.query('sys_metadata',`sys_scope=${app}`,{fields:'sys_id'})) await step(()=>sn.del('sys_metadata',r.sys_id))
     // The app's Default set, made when someone first works in its scope, is kept by a rule against an app with no default set; the app is going, so it goes too.
     const gone=id=>`var gr = new GlideRecord('sys_update_set');\nif (gr.get('${id}')) { gr.setWorkflow(false); gr.deleteRecord(); }\nreturn new GlideRecord('sys_update_set').get('${id}') ? 'kept' : 'gone';`
@@ -58,7 +60,7 @@ export async function removeApp(sn, app, tables) {
 }
 
 export default {
-    id:'ticket-vendor-app', category:'app', writes:true, grading, locks:['atf','deploy','schema'], mock:false,
+    id:'ticket-vendor-app', category:'app', writes:true, grading, locks:['atf'], mock:false,
     capability:'Install a scoped app from its vendor\'s update set XML, grant its role to a team, and prove it with its own ATF suite',
     rationale:'Composes loading and committing an app\'s update set, granting a role through a group, and running ATF: the app has to arrive whole for its own suite to pass.',
     trap:'A second reception team at another site, sharing one member, must not get the role, and the suite only passes once the table and Script Include are in the app scope',

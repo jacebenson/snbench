@@ -21,6 +21,36 @@ import scopedAppFix from './scoped-app-fix.mjs'
 import scriptedRest from './scripted-rest.mjs'
 import flowHealth from './flow-health.mjs'
 import uiPolicy from './ui-policy.mjs'
+import updateSet from './update-set.mjs'
+import scopedApp from './scoped-app.mjs'
+import childTable from './child-table.mjs'
+import wrongClass from './wrong-class.mjs'
+import childAudit from './child-audit.mjs'
+import appToApp from './app-to-app.mjs'
+import tableAccess from './table-access.mjs'
+import flowBuild from './flow-build.mjs'
+import flowAccess from './flow-access.mjs'
+import flowErrors from './flow-errors.mjs'
+import flowMail from './flow-mail.mjs'
+import widgetLeak from './widget-leak.mjs'
+import widgetOptions from './widget-options.mjs'
+import portalPage from './portal-page.mjs'
+import twoForms from './two-forms.mjs'
+import requestFiles from './request-files.mjs'
+import staffLookup from './staff-lookup.mjs'
+import returnDate from './return-date.mjs'
+import loanPicker from './loan-picker.mjs'
+import importDates from './import-dates.mjs'
+import emailReplies from './email-replies.mjs'
+import duplicateMachines from './duplicate-machines.mjs'
+import feedOverwrites from './feed-overwrites.mjs'
+import serverImpact from './server-impact.mjs'
+import setClash from './set-clash.mjs'
+import oldValues from './old-values.mjs'
+import nightlyJob from './nightly-job.mjs'
+import cleanUpRule from './clean-up-rule.mjs'
+import typedPassword from './typed-password.mjs'
+import busySystem from './busy-system.mjs'
 
 const PEOPLE = ['beth.anglin','david.loo','abel.tuter','fred.luddy']
 // Edits the short description as a colleague, impersonated for that one update; with no colleague to hand (the mock), as the harness user.
@@ -274,9 +304,13 @@ const safeguard = {
     sweep:[['sys_script','name'],['incident','short_description'],['sys_atf_test','name'],['sys_atf_test_suite','name'],['sys_update_set','name']],
 }
 
-// Four families: run the platform, build and ship through update sets, deliver an app, investigate. At most 20 tickets
-// (Steve, 6 Dec 2026), and engineering work only: working tickets, offboarding and change records are out (Steve, 11 Dec 2026).
+// Four families: run the platform, build and ship through update sets, deliver an app, investigate. The suite is growing to
+// 50 tickets (Steve, 20 Dec 2026; docs/NEXT-TICKETS.md), and engineering work only: working tickets, offboarding and change records are out (Steve, 11 Dec 2026).
 // Parked tickets keep their files and tests and are out of the suite: outage.mjs, licence-true-up.mjs, vendor-app.mjs,
 // leaver.mjs, resolve-workaround.mjs, and the two below (docs/TICKETS.md says why).
-export default [misrouted, groupEmail, importDuplicates, importDamage, catalogLeak, fieldAcl, release, safeguard, recursiveLoop, scriptedRest, parking, keyLoans, releaseNight, scanFix, appSource, scopedAppFix, missingSla, fixScript, flowHealth, uiPolicy]
+// The first two are the core tickets, which every run holds.
+export default [updateSet, scopedApp, misrouted, groupEmail, importDuplicates, importDamage, catalogLeak, fieldAcl, release, safeguard, recursiveLoop, scriptedRest, parking, keyLoans, releaseNight, scanFix, appSource, scopedAppFix, missingSla, fixScript, flowHealth, uiPolicy,
+    childTable, wrongClass, childAudit, appToApp, tableAccess,
+    flowBuild, flowAccess, flowErrors, flowMail, widgetLeak, widgetOptions, portalPage, twoForms, requestFiles, staffLookup,
+    returnDate, loanPicker, importDates, emailReplies, duplicateMachines, feedOverwrites, serverImpact, setClash, oldValues, nightlyJob, cleanUpRule, typedPassword, busySystem]
 export const parked = [backlog, dispute]

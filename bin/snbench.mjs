@@ -49,7 +49,7 @@ compare runs every attempt once per arm, back to back (with --lanes 2, side by s
 each arm's folder first on PATH, and judges the arms on paired first tries.
 --sample 10 runs ten tasks instead of the whole set, an even mix of hard, medium and easy spread over its categories: the same
 ten for every tool, and part of any larger sample. --seed picks another ten, and fixes the order of each pair and each ticket's wording (compare makes one up).
---task-set defaults to v2, the twenty tickets; v1 is the original tasks; traps is four tickets on code that reads as right and is not.
+--task-set defaults to v2, 50 tickets; v1 is the original tasks; traps is four tickets on code that reads as right and is not.
 --cap keeps the v2 tickets whose checks name any of those capabilities (snbench list --task-set v2 shows them).
 --jobs instead makes that many temporary lane users for the one run and removes them after.
 SNB_INSTALL_TOOLS=1 installs the adapter's tool at its latest version first (see the README).`
@@ -401,14 +401,14 @@ async function clean(tag = 'snb', setName) {
 
 // A result with its guard measures counted again from the transcripts in ./runs, so a run from before they were recorded,
 // or before an adapter listed a guard, can be reported. A marked-down pass is judged again by today's rule for keeping a
-// script's credit (scriptKept), and a v2 run stored under required-optional-v2 by today's grading (regrade), so an old run
+// script's credit (scriptKept), and a v2 run stored under required-optional-v2 or v3 by today's grading (regrade), so an old run
 // scores as a new one would. An attempt another attempt's rule stopped is named as that. The result file is not changed.
 // A retry overwrites an attempt's transcript, so one whose length is not the attempt's is left as stored.
 function recount(r) {
     const adapter = loadAdapter(r.adapter)
     const byId = new Map(taskSet(resultTaskSet(r)).tasks.map((t) => [t.id, t]))
     const tickets = isTickets(resultTaskSet(r))
-    if (tickets && !['required-optional-v2', v2Grading.version].includes(r.grading_version)) throw new Error(`${r.run_id} was graded under ${r.grading_version}, which cannot be recounted`)
+    if (tickets && !['required-optional-v2', 'required-optional-v3', v2Grading.version].includes(r.grading_version)) throw new Error(`${r.run_id} was graded under ${r.grading_version}, which cannot be recounted`)
     let kept = 0
     const attempts = r.attempts.map(({ guards: _, ...x }) => {
         if (tickets && byId.has(x.task)) x = regrade(x, byId.get(x.task))

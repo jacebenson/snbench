@@ -30,7 +30,7 @@ test('a smaller sample is part of a larger one, is spread over the categories, a
     assert.deepEqual(ids(v2.length + 30), v2.map((t) => t.id), 'a count past the set runs the set')
     const of = (list) => Object.fromEntries([...new Set(v2.map((t) => t.category))].map((c) => [c, list.filter((t) => t.category === c).length]))
     const all = of(v2), ten = of(sample(v2, 10))
-    for (const c of Object.keys(all)) assert.ok(Math.abs(ten[c] - all[c] / 2) <= 1, `${c}: ${ten[c]} of ${all[c]}`)
+    for (const c of Object.keys(all)) assert.ok(Math.abs(ten[c] - all[c] * 10 / v2.length) <= 1, `${c}: ${ten[c]} of ${all[c]}`)
     assert.notDeepEqual(ids(10), ids(10, 'another'))
 })
 
