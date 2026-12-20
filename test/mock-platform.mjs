@@ -37,7 +37,8 @@ function field(store, table, element) {
     const out = { ...base }
     for (const t of lineage(store, table)) {
         if (t === base.name) break
-        const over = row(store, 'sys_dictionary_override', (x) => x.name === t && x.element === element)
+        // One that names no base table is saved and does nothing, as on an instance.
+        const over = row(store, 'sys_dictionary_override', (x) => x.name === t && x.element === element && x.base_table)
         if (!over) continue
         for (const k of ['default_value', 'mandatory', 'read_only', 'attributes']) if (over[`${k}_override`] === 'true') out[k] = over[k] || ''
         break
