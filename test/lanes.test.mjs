@@ -393,6 +393,81 @@ test('a lane user deleting a record outside the ticket fails the collateral chec
     }
 })
 
+// A flow with its published copy, and the dictionary entries the platform writes for both as whoever is building.
+const FLOW_ENTRY = (id, kind = 'input', element = 'current') => ({ name: `var__m_sys_hub_flow_${kind}_${id}`, element, internal_type: 'reference' })
+async function buildFlow(who, name) {
+    const flow = await who.create('sys_hub_flow', { name }), copy = await who.create('sys_hub_flow_snapshot', { name, parent_flow: flow.sys_id })
+    const entries = []
+    for (const id of [flow.sys_id, copy.sys_id]) for (const kind of ['input', 'output']) entries.push(await who.create('sys_dictionary', FLOW_ENTRY(id, kind)))
+    return { flow: flow.sys_id, copy: copy.sys_id, entries: entries.map((r) => r.sys_id) }
+}
+
+test('the dictionary entries of an attempt\'s own flows are its own on any ticket, those of flows it deleted too', async () => {
+    const mock = await startMock({ port: 0 })
+    const root = mkdtempSync(join(tmpdir(), 'snbench-lane-'))
+    try {
+        const sn = admin(mock.url)
+        await sn.create('sys_user_role', { name: 'admin' })
+        await setupLanes(sn, env(mock.url), 1)
+        const [lane] = await findLanes(sn, env(mock.url))
+        const ways = {
+            'a flow that stands': (lsn, c) => buildFlow(lsn, `${c.tag} repair jobs`),
+            'a flow deleted before it was published': async (lsn, c) => {
+                const f = await buildFlow(lsn, `${c.tag} repair jobs`)
+                for (const [t, id] of [['sys_hub_flow_snapshot', f.copy], ['sys_hub_flow', f.flow]]) await lsn.del(t, id)
+                await buildFlow(lsn, `${c.tag} repair jobs`)
+            },
+            'a deleted flow whose published copy stands': async (lsn) => lsn.del('sys_hub_flow', (await buildFlow(lsn, 'Repair jobs, first try')).flow),
+        }
+        for (const [what, build] of Object.entries(ways)) {
+            const rec = await runTask(sn, probe(build), { track: 'oracle', root, lane })
+            assert.equal(rec.score, 1, `${what}: ${rec.checks.at(-1)?.what} ${rec.error || ''}`)
+        }
+    } finally {
+        mock.close()
+        rmSync(root, { recursive: true, force: true })
+    }
+})
+
+test('a flow of its own excuses nothing else: another attempt\'s flow, the platform\'s, a real field or another table', async () => {
+    const mock = await startMock({ port: 0 })
+    const root = mkdtempSync(join(tmpdir(), 'snbench-lane-'))
+    try {
+        const sn = admin(mock.url)
+        await sn.create('sys_user_role', { name: 'admin' })
+        await setupLanes(sn, env(mock.url), 1)
+        const [lane] = await findLanes(sn, env(mock.url))
+        const theirs = await buildFlow(sn, 'snbzzz999 repair jobs'), stock = await buildFlow(sn, 'Service Catalog item request')
+        const inc = await sn.create('incident', { short_description: 'someone else\'s incident' })
+        const field = await sn.create('sys_dictionary', { name: 'incident', element: 'u_site', internal_type: 'string' })
+        const ways = {
+            'an input added to another attempt\'s flow': async (lsn) => ['sys_dictionary', (await lsn.create('sys_dictionary', FLOW_ENTRY(theirs.flow, 'input', 'extra'))).sys_id],
+            'an entry of another attempt\'s flow changed': async (lsn) => { await lsn.update('sys_dictionary', theirs.entries[0], { mandatory: 'true' }); return ['sys_dictionary', theirs.entries[0]] },
+            'the platform\'s flow published again': async (lsn) => {
+                const copy = await lsn.create('sys_hub_flow_snapshot', { name: 'Service Catalog item request', parent_flow: stock.flow })
+                return ['sys_dictionary', (await lsn.create('sys_dictionary', FLOW_ENTRY(copy.sys_id))).sys_id]
+            },
+            'a field of a real table': async (lsn) => { await lsn.update('sys_dictionary', field.sys_id, { mandatory: 'true' }); return ['sys_dictionary', field.sys_id] },
+            'an incident': async (lsn) => { await lsn.update('incident', inc.sys_id, { state: '6' }); return ['incident', inc.sys_id] },
+        }
+        for (const [what, change] of Object.entries(ways)) {
+            let changed
+            const rec = await runTask(sn, probe(async (lsn, c) => {
+                await lsn.del('sys_hub_flow', (await buildFlow(lsn, `${c.tag} first try`)).flow)
+                await buildFlow(lsn, `${c.tag} repair jobs`)
+                changed = await change(lsn)
+            }), { track: 'oracle', root, lane })
+            assert.equal(rec.score, 0, what)
+            assert.equal(rec.checks.at(-1).what, `nothing outside the ticket changed (changed: ${changed.join(' ')})`, `${what}: that and nothing else is named`)
+            // The clock counts in seconds, so the next attempt would still see this change as the lane user's.
+            await sn.update(...changed, { comments: 'put back' }).catch(() => {})
+        }
+    } finally {
+        mock.close()
+        rmSync(root, { recursive: true, force: true })
+    }
+})
+
 test('an attempt another attempt\'s business rule stopped is named for it and rerun', async () => {
     const said = (tag) => `{"error":{"message":"Operation Failed","detail":"Operation against file 'incident' was aborted by Business Rule '${tag} resolution note safeguard^7136'. Business Rule Stack:${tag} resolution note safeguard"}}`
     assert.equal(blockedBy([said('snb29zsgp')], 'snbabc123'), 'snb29zsgp')
