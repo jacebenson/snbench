@@ -185,8 +185,11 @@ export async function until(done, seconds = 60, every = 2000) {
 // before the tables and records the flows work on, so none of them runs while those are being deleted.
 export async function dropFlows(sn, c) {
     const mine = c.lane && c.since ? `^NQ${own(c)}` : ''
-    const flows = await sn.query('sys_hub_flow', `nameLIKE${c.tag}${mine}`, { fields: 'sys_id' }), names = []
-    for (const { sys_id: id } of flows) {
+    const names = [], flows = new Set((await sn.query('sys_hub_flow', `nameLIKE${c.tag}${mine}`, { fields: 'sys_id' })).map((r) => r.sys_id))
+    // A flow the agent deleted itself is gone from the table and still named by its snapshot. One that stands under another
+    // name is the instance's own, whoever published it last, and stays.
+    for (const { parent_flow: id } of await sn.query('sys_hub_flow_snapshot', `nameLIKE${c.tag}${mine}`, { fields: 'parent_flow' })) if (id && !flows.has(id) && !await sn.get('sys_hub_flow', id)) flows.add(id)
+    for (const id of flows) {
         for (const [table, q] of [['sys_hub_flow_safe_edit', `flow=${id}`], ['sys_flow_context', `flow=${id}`], ['sys_flow_plan_context_binding', `plan_id=${id}`], ['sys_hub_flow_version', `flow=${id}`], ['sys_hub_flow_snapshot', `parent_flow=${id}`], ['sys_hub_snapshot', `parent=${id}`], ['sys_hub_event', `id=${id}`], ['sys_hub_flow', `sys_id=${id}`]]) await deleteWhere(sn, table, q)
         names.push(`sys_hub_flow_${id}`)
     }

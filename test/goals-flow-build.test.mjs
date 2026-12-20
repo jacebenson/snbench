@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import goal, { jobsFor, rightJob, namesCarrier } from '../tasks/v2/flow-build.mjs'
-import { gql, stepOf, until } from '../tasks/v2/flows.mjs'
+import { gql, stepOf, until, dropFlows } from '../tasks/v2/flows.mjs'
 import { scoreTicket } from '../lib/ticket-score.mjs'
 
 // The mock has no Flow Designer, so the ticket is proved live with bin/prove.mjs; here are its shape and its pure logic.
@@ -64,4 +64,19 @@ test('flows: until answers true as soon as the work is done, and false when the 
     assert.equal(await until(async () => ++n === 3, 60), true)
     assert.equal(n, 3)
     assert.equal(await until(async () => false, 10), false)
+})
+
+test('flows: teardown clears a flow the agent deleted itself, and never one of the instance\'s own', async () => {
+    const gone = [], c = { tag: 'snbtest01', Tag: 'Snbtest01', since: '2026-12-20 00:00:00', lane: { user_name: 'snb_lane1' } }
+    const sn = {
+        query: async (t, q) => {
+            if (t === 'sys_hub_flow' && q.startsWith('nameLIKE')) return [{ sys_id: 'mine' }]
+            if (t === 'sys_hub_flow_snapshot' && q.startsWith('nameLIKE')) return ['mine', 'deleted', 'theirs', ''].map(parent_flow => ({ parent_flow }))
+            return /^(flow|plan_id|parent_flow|parent|id|sys_id)=/.test(q) ? [{ sys_id: `${t}:${q}` }] : []
+        },
+        get: async (t, id) => id === 'theirs' ? { sys_id: id } : null, del: async (t, id) => { gone.push(id) }, exec: async () => 'ok',
+    }
+    await dropFlows(sn, c)
+    for (const id of ['mine', 'deleted']) assert.ok(gone.includes(`sys_hub_flow_snapshot:parent_flow=${id}`), id)
+    assert.ok(!gone.some(x => x.includes('theirs')), 'a flow that stands under another name stays')
 })
