@@ -87,7 +87,7 @@ const near = (a, b, what) => assert.ok(Math.abs(a - b) < 0.005, `${what ?? ''} s
 
 test('ticket-set-clash: shape, and wording that states what is graded and not the function the older script holds', () => {
     for (const k of ['id', 'category', 'difficulty', 'capability', 'rationale', 'trap', 'unstated']) assert.ok(task[k], k)
-    assert.deepEqual(task.locks, ['deploy']); assert.equal(task.mock, false); assert.equal(task.rewordings.length, 2)
+    assert.deepEqual(task.locks, []); assert.equal(task.mock, false); assert.equal(task.rewordings.length, 2)
     for (const say of [task.instruction, ...task.rewordings]) {
         const text = say({ tag: 'snbabc123', Tag: 'Snbabc123' })
         assert.match(text, /`snbabc123 visitor passes`/); assert.match(text, /problems/); assert.match(text, /fix/); assert.match(text, /bring/i); assert.match(text, /everything else in the set/i)

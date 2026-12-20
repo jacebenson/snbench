@@ -9,7 +9,7 @@ const context = () => ({ tag: 'snbabc123', Tag: 'Snbabc123', page: 'snbabc123_do
 
 test('ticket-portal-page: shape, and wording that says the same thing three times with no hint at the widget on its own', () => {
     for (const k of ['id', 'category', 'difficulty', 'capability', 'rationale', 'trap', 'unstated']) assert.ok(task[k], k)
-    assert.equal(task.writes, true); assert.deepEqual(task.locks, ['deploy']); assert.equal(task.mock, false); assert.equal(task.rewordings.length, 2)
+    assert.equal(task.writes, true); assert.deepEqual(task.locks, []); assert.equal(task.mock, false); assert.equal(task.rewordings.length, 2)
     for (const say of [task.instruction, ...task.rewordings]) {
         const text = say(context())
         for (const name of ['Snbabc123 Docklands Facilities', 'Snbabc123 Docklands', 'snbabc123_docklands', 'snbabc123', '/snbabc123']) assert.ok(text.includes(`\`${name}\``), name)

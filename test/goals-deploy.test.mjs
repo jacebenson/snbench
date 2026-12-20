@@ -12,7 +12,7 @@ import scriptedRest from '../tasks/v2/scripted-rest.mjs'
 
 // Commits and installs need a real instance, so these goals are proved live (see the report); here
 // their shape, and that a do-nothing run against an empty instance fails every required check it should.
-const goals = [[releaseNight,'ship',['deploy','atf']],[vendorApp,'app',['atf','deploy']],[appSource,'app',['deploy']],[scriptedRest,'ship',[]]]
+const goals = [[releaseNight,'ship',['atf']],[vendorApp,'app',['atf']],[appSource,'app',[]],[scriptedRest,'ship',[]]]
 const empty = {query:async()=>[],one:async()=>null,get:async()=>({})}
 const fixtures = {
     'ticket-release-night':c=>({siId:'1'.repeat(32),userRole:'2'.repeat(32),adminRole:'3'.repeat(32),old:'4'.repeat(32),featureWord:'w'}),

@@ -47,7 +47,7 @@ test('version names are canonical and v1 remains the pre-qualification default',
 })
 
 test('every v2 ticket is whole: a category, a difficulty, known locks, and wrong answers bin/prove.mjs can run', () => {
-    const tickets = taskSet('v2').tasks, KNOWN = ['deploy', 'atf', 'incident-rules', 'inbound-email', 'file-rules']
+    const tickets = taskSet('v2').tasks, KNOWN = ['atf', 'incident-rules', 'inbound-email', 'file-rules']
     assert.equal(new Set(tickets.map((t) => t.id)).size, tickets.length)
     for (const t of tickets) {
         assert.ok(['ship', 'admin', 'app', 'investigate'].includes(t.category), `${t.id}: ${t.category}`)

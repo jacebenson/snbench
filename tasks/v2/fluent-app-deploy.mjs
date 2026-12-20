@@ -11,7 +11,7 @@ export default {
     writes: true,
     mock: false,
     scripts: true,
-    locks: ['deploy'],
+    locks: [],
     grading,
     capability: 'Fix a bug in a Fluent scoped app, build it, and deploy it to the instance',
     rationale: 'Differentiates Now SDK / Fluent workflows from pure REST/update-set CLIs: requires editing Fluent TypeScript source, building, and installing into the app scope.',
