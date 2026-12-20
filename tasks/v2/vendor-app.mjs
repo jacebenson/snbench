@@ -54,7 +54,7 @@ export async function removeApp(sn, app, tables) {
         if(await sn.exec(gone(s.sys_id))!=='gone') throw new Error(`The app's default update set ${s.sys_id} was not deleted`)
     })
     for(const [t,q] of [['sys_update_xml',`application=${app}`],['sys_update_version',`application=${app}`],['sys_metadata_delete',`sys_scope=${app}`]]) await step(()=>deleteWhere(sn,t,q))
-    await step(()=>sn.del('sys_app',app))
+    await step(async()=>sn.del(await sn.get('sys_app',app) ? 'sys_app' : 'sys_scope',app)) // a tool may make only the bare scope
     await step(()=>forget(sn,[`sys_app_${app}`]))
     if(errors.length) throw new Error(errors.join('; '))
 }

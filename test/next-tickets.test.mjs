@@ -13,6 +13,7 @@ const { parseExport } = await import('../tasks/v2/update-set.mjs')
 const { source, DUE } = await import('../tasks/v2/scoped-app.mjs')
 const { default: tickets } = await import('../tasks/v2/index.mjs')
 const { coreOf } = await import('../lib/tasksets.mjs')
+const { namesFile } = await import('../tasks/v2/support.mjs')
 
 const get = (id) => tickets.find((t) => t.id === id)
 const NEW = ['ticket-update-set', 'ticket-scoped-app', 'ticket-child-table', 'ticket-wrong-class', 'ticket-child-audit', 'ticket-app-to-app', 'ticket-table-access']
@@ -114,6 +115,17 @@ for (const [id, half] of [['ticket-scripted-rest', 'sys_ws_definition'], ['ticke
     assert.equal(split.score, 0); assert.equal(split.packaged, 'neither')
     const none = await attempt(id, {}, { track: 'nop' })
     assert.equal(none.score, 0)
+})
+
+// Every prompt says changes belong in Global unless the ticket says otherwise, and agents stopped at that line when this one did not (20 Dec 2026).
+test('ticket-app-to-app: each wording says the change belongs in the stock app, not Global', () => {
+    const t = get('ticket-app-to-app'), app = (name) => ({ name, scope: `x_1_${name}`, rest: { url: '/run' } }), c = { stock: app('Stock'), orders: app('Orders') }
+    for (const say of [t.instruction, ...t.rewordings]) assert.match(say(c), /belongs to the `Stock` app, in its own scope and not in Global; any update set there will do\./)
+})
+
+test('a reply that names a file may give its path, and not another file', () => {
+    for (const v of ['a.xml', './a.xml', '/runs/x/a.xml', 'C:\\runs\\a.xml']) assert.ok(namesFile(v, 'a.xml'), v)
+    for (const v of ['ba.xml', 'a.xml.bak', '/a.xml/', '', undefined, ['a.xml']]) assert.ok(!namesFile(v, 'a.xml'), String(v))
 })
 
 test('a ticket that leaves no choice of home records none', async () => {

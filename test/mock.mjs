@@ -33,7 +33,7 @@ const AUDITED = new Set(['incident'])
 const REFUSED = { POST: new Set(['sys_update_xml', 'sys_variable_value']), DELETE: new Set(['sys_variable_value', 'sys_update_version']) }
 // The out-of-box business rule "Abort changes on group": a new incident's assignee has to be in its assignment group.
 const strangerAssigned = (store, table, r) => Boolean(table === 'incident' && r.assigned_to && r.assignment_group && !store.find('sys_user_grmember', `group=${r.assignment_group}^user=${r.assigned_to}`).length)
-const CAPTURED = new Set(['sys_script_include', 'sys_script', 'sys_script_client', 'sys_ui_action', 'sys_ui_policy', 'sys_properties', 'sc_cat_item', 'item_option_new', 'scan_table_check', 'sys_atf_test', 'sys_atf_step', 'sys_atf_test_suite', ...own.FILES])
+const CAPTURED = new Set(['sys_script_include', 'sys_script', 'sys_script_fix', 'sys_script_client', 'sys_ui_action', 'sys_ui_policy', 'sys_properties', 'sc_cat_item', 'item_option_new', 'scan_table_check', 'sys_atf_test', 'sys_atf_step', 'sys_atf_test_suite', ...own.FILES])
 const NUMBERS = { incident: 'INC', problem: 'PRB', change_request: 'CHG', sc_request: 'REQ', sc_req_item: 'RITM' }
 
 // ---------- storage and encoded queries ----------
@@ -90,7 +90,7 @@ class Store {
     }
     find(table, q) {
         const { groups, order } = parseQuery(q)
-        const rows = own.own(table) ? own.familyRows(this, table) : table === 'sys_metadata' ? [...this.rows(table), ...own.metadata(this, [...CAPTURED])] : this.rows(table)
+        const rows = own.own(table) ? own.familyRows(this, table) : table === 'sys_scope' ? [...this.rows(table), ...this.rows('sys_app')] : table === 'sys_metadata' ? [...this.rows(table), ...own.metadata(this, [...CAPTURED])] : this.rows(table)
         const out = rows.filter((r) => groups.every((g) => g.some((t) => match(this, table, r, t))))
         for (const [f, dir] of order.reverse()) out.sort((a, b) => cmp(a[f], b[f]) * dir)
         return out
