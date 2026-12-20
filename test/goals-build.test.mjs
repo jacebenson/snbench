@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import tickets from '../tasks/v2/index.mjs'
 import parking from '../tasks/v2/parking-permit.mjs'
-import keyLoans from '../tasks/v2/key-loans.mjs'
+import keyLoans, { opensTo } from '../tasks/v2/key-loans.mjs'
 import { scoreTicket } from '../lib/ticket-score.mjs'
 
 // Both goals need platform engines the mock lacks (catalog ordering, user criteria, background scripts, table creation and
@@ -17,7 +17,7 @@ for (const goal of [parking, keyLoans]) {
     test(`${goal.id}: has the goal shape and is in the v2 set`, () => {
         assert.ok(tickets.includes(goal))
         assert.equal(goal.category, 'ship'); assert.equal(goal.writes, true); assert.equal(goal.mock, false)
-        assert.equal(goal.grading.version, 'required-optional-v2')
+        assert.equal(goal.grading.version, 'required-optional-v3')
         for (const k of ['capability', 'rationale', 'trap', 'unstated']) assert.ok(typeof goal[k] === 'string' && goal[k].length > 20, k)
         for (const k of ['instruction', 'setup', 'solve', 'verify', 'teardown']) assert.equal(typeof goal[k], 'function', k)
         assert.ok(Array.isArray(goal.locks) && Array.isArray(goal.sweep) && goal.sweep.length)
@@ -53,4 +53,13 @@ test('ticket-key-loans: takes the schema lock and names the table with the tag',
     assert.deepEqual(keyLoans.locks, ['schema'])
     assert.match(keyLoans.instruction(context()), /`u_snbtest01_key_loan`/)
     assert.match(keyLoans.instruction(context()), /new update set named `snbtest01 keys`/)
+    for (const say of [keyLoans.instruction, ...keyLoans.rewordings]) assert.match(say(context()), /a bar chart report of open loans by key type/, 'the chart the check wants is stated')
+})
+
+test('ticket-key-loans: a read ACL opens the table only to a role the group holds, and an empty one to nobody', () => {
+    const acl = { sys_id: 'a', name: 'u_t', operation: 'read', active: 'true', condition: '', script: '' }
+    assert.equal(opensTo('u_t', ['r'], [acl], [{ sys_security_acl: 'a', sys_user_role: 'r' }]), true)
+    assert.equal(opensTo('u_t', ['r'], [acl], [{ sys_security_acl: 'a', sys_user_role: 'other' }]), false)
+    assert.equal(opensTo('u_t', ['r'], [acl], []), false, 'an empty ACL denies everyone')
+    assert.equal(opensTo('u_t', ['r'], [{ ...acl, active: 'false' }], [{ sys_security_acl: 'a', sys_user_role: 'r' }]), false)
 })

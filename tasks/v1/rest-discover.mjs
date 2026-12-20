@@ -6,8 +6,12 @@ const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE']
 // Version segments and path parameter names do not matter: /api/now/v1/x/{id} and /api/now/x/{sys_id} are one endpoint.
 const norm = (s) => String(s ?? '').toLowerCase().replace(/\{[^}]*\}/g, '{}').replace(/\/v\d+(?=\/)/g, '')
 const lines = (answer) => String(answer ?? '').split(/\r?\n/).map(norm)
-// The route ends where the answer's path ends, so /api/x/item does not match /api/x/item/{}.
-const routeIn = (line, route) => { for (let i = line.indexOf(route); i >= 0; i = line.indexOf(route, i + 1)) if (!/[\w/{]/.test(line[i + route.length] || '')) return true; return false }
+// The route ends where the answer's path ends, so /api/x/item does not match /api/x/item/{}. The catalogue writes a route
+// without its leading /api, and an answer that does the same names the same endpoint (accepted since 20 Dec 2026).
+export const routeIn = (line, route) => {
+    const ends = (r, starts) => { for (let i = line.indexOf(r); i >= 0; i = line.indexOf(r, i + 1)) if (starts(i) && !/[\w/{]/.test(line[i + r.length] || '')) return true; return false }
+    return ends(route, () => true) || ends(route.replace(/^\/api(?=\/)/, ''), (i) => !/[\w/}]/.test(line[i - 1] || ''))
+}
 
 // Every endpoint in the REST API Explorer catalogue, once per API, method and normalised route, with its description.
 async function endpoints(sn) {

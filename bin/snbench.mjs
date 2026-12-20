@@ -6,8 +6,8 @@ import { fileURLToPath } from 'node:url'
 import { execSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { connect } from '../lib/sn.mjs'
-import { runTask, rand, dodgy, drain, scriptKept } from '../lib/run.mjs'
-import { scoreTicket } from '../lib/ticket-score.mjs'
+import { runTask, rand, dodgy, drain, scriptKept, blockedBy } from '../lib/run.mjs'
+import { scoreTicket, regrade } from '../lib/ticket-score.mjs'
 import { setupLanes, findLanes, takeLanes } from '../lib/lanes.mjs'
 import { createWorkers, removeWorkers } from '../lib/workers.mjs'
 import { installTools } from '../lib/adapter-auth.mjs'
@@ -18,10 +18,10 @@ import { fetchCostBasis, applyCostProvenance } from '../lib/pricing.mjs'
 import { report } from '../lib/report.mjs'
 import { progressTable, progressDisplay } from '../lib/progress.mjs'
 import tasks from '../tasks/v1/index.mjs'
-import { taskSet, canonicalTaskSet, resultTaskSet, isTickets } from '../lib/tasksets.mjs'
-import { ticketMean } from '../lib/ticket-report.mjs'
+import { taskSet, coreOf, canonicalTaskSet, resultTaskSet, isTickets } from '../lib/tasksets.mjs'
+import { ticketMean, ticketScore, weighs, CORE_SHARE, solved } from '../lib/ticket-report.mjs'
 import { grading as v2Grading } from '../tasks/v2/support.mjs'
-import { parseArms, sample, capsOf, variantOf, armOrder, armPath, compareText } from '../lib/compare.mjs'
+import { parseArms, sample, mix, capsOf, variantOf, armOrder, armPath, compareText } from '../lib/compare.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const VERSION = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).version
@@ -30,7 +30,7 @@ if (existsSync('.env')) process.loadEnvFile('.env')
 
 const USAGE = `snbench ${VERSION}: a benchmark for ServiceNow CLIs and MCP servers
 
-  snbench list [--markdown] [--task-set v1|v2|traps]
+  snbench list [--markdown] [--task-set v1|v2|traps] [--sample 10]
   snbench run --adapter <name> [--track agent|oracle|nop] [--model haiku] [--tasks a,b]
               [--category c] [--reads-only] [--attempts 1] [--timeout 900] [--budget 2]
               [--agent claude|opencode] [--agent-cmd "<template>"] [--out results] [--resume results/<run>.json]
@@ -46,8 +46,9 @@ The instance and credentials come from SNB_INSTANCE and SNB_USER/SNB_PASSWORD (o
 SNB_CLIENT_ID/SNB_CLIENT_SECRET, or SNB_TOKEN), read from the environment or ./.env.
 v2 runs each agent as a lane user that snbench lanes makes; --lanes runs that many attempts at once.
 compare runs every attempt once per arm, back to back (with --lanes 2, side by side), with the same wording,
-each arm's folder first on PATH, and judges the arms on paired first tries. --sample picks that many tasks;
---seed fixes the sample, the order of each pair and each ticket's wording (compare makes one up when not given).
+each arm's folder first on PATH, and judges the arms on paired first tries.
+--sample 10 runs ten tasks instead of the whole set, an even mix of hard, medium and easy spread over its categories: the same
+ten for every tool, and part of any larger sample. --seed picks another ten, and fixes the order of each pair and each ticket's wording (compare makes one up).
 --task-set defaults to v2, the twenty tickets; v1 is the original tasks; traps is four tickets on code that reads as right and is not.
 --cap keeps the v2 tickets whose checks name any of those capabilities (snbench list --task-set v2 shows them).
 --jobs instead makes that many temporary lane users for the one run and removes them after.
@@ -149,7 +150,8 @@ async function run(opts) {
     if (!opts.compare && opts.arm) throw new Error('--arm is for snbench compare')
     // A run cut off part way carries on in its own file and folder, skipping the attempts it has.
     const prior = opts.resume ? JSON.parse(readFileSync(opts.resume, 'utf8')) : null
-    opts.seed = prior?.seed ?? opts.seed ?? (opts.compare || opts.sample ? rand(6) : undefined)
+    opts.seed = prior?.seed ?? opts.seed ?? (opts.compare ? rand(6) : undefined)
+    opts.sample ??= prior?.sample
     const list = pick(opts)
     const attempts = Number(opts.attempts || 1)
     const lanesWanted = Number(opts.lanes || 1)
@@ -219,6 +221,7 @@ async function run(opts) {
         tool_version: opts.compare ? null : versionOf(arms[0]),
         ...(opts.compare ? { arms: arms.map((a) => ({ ...a, tool_version: versionOf(a) })) } : {}),
         ...(opts.seed ? { seed: opts.seed } : {}),
+        ...(opts.sample ? { sample: Number(opts.sample) } : {}),
         track,
         model: track === 'agent' ? model : null,
         ...(opts.label ? { label: opts.label } : {}),
@@ -230,7 +233,7 @@ async function run(opts) {
         attempts: [],
         discarded: [],
     }
-    if (prior) Object.assign(result, prior, { resumed: [...(prior.resumed || []), { date: result.date, ...revision(opts['task-set']) }] })
+    if (prior) Object.assign(result, prior, { resumed: [...(prior.resumed || []), { date: result.date, ...revision(opts['task-set']) }] }, opts.sample ? { sample: Number(opts.sample) } : {})
     const out = resolve(opts.out || 'results')
     mkdirSync(out, { recursive: true })
     const file = prior ? resolve(opts.resume) : join(out, `${runId}-${isTickets(opts['task-set']) ? `${opts['task-set']}-` : ''}${adapter.name}-${track}${track === 'agent' ? '-' + encodeURIComponent(model) : ''}${opts.compare ? '-compare' : ''}.json`)
@@ -238,6 +241,7 @@ async function run(opts) {
     // Several lanes print complete lines, since one rewritten row cannot show attempts running at once.
     const many = jobs > 1 || lanes?.length > 1
     const progress = progressDisplay(progressTable(list, attempts), many || opts.compare ? { stream: { write: (t) => process.stdout.write(t), isTTY: false } } : {})
+    if (opts.sample) console.log(`${list.length} of ${taskSet(opts['task-set']).tasks.length} tasks, ${attempts} attempt${attempts > 1 ? 's' : ''} each: ${list.map((t) => t.id).join(', ')}${mix(list) ? ` (${mix(list)})` : ''}`)
     progress.header()
     async function attempt(task, n, label, lane, arm) {
         if (many) label += ` [lane ${lane.i}]`
@@ -269,7 +273,7 @@ async function run(opts) {
         stopIfRefused(rec)
         for (let retry = 1; dodgy(rec) && retry <= 2; retry++) {
             result.discarded.push(rec)
-            progress.note(`  ${tag}: ${rec.mcp_errors ? 'MCP server lost' : 'instance errors'}, retrying (${retry}/2) ...`)
+            progress.note(`  ${tag}: ${rec.mcp_errors ? 'MCP server lost' : rec.blocked_by ? `stopped by attempt ${rec.blocked_by}'s rule` : 'instance errors'}, retrying (${retry}/2) ...`)
             await healthy(sn, progress.note)
             rec = await go()
             stopIfRefused(rec)
@@ -312,7 +316,7 @@ async function run(opts) {
         if (jobs) await removeWorkers(sn, lanes, { log: console.log })
     }
     if (opts.compare) console.log(`\n${compareText(result)}\nResults: ${file}\nWorking directories: ${root}`)
-    else if (isTickets(result.task_set)) console.log(`\nTicket score: ${(ticketMean(result.attempts)*100).toFixed(1)}% (raw, task-weighted). Full credit: ${result.attempts.filter(x=>x.score===1).length}/${result.attempts.length}. Results: ${file}\nWorking directories: ${root}`)
+    else if (isTickets(result.task_set)) console.log(`\nSolved: ${(ticketMean(result.attempts,solved)*100).toFixed(1)}%. Ticket score: ${(ticketScore(result.attempts,coreOf(result))*100).toFixed(1)}% (both raw, ${weighs(result.attempts,coreOf(result))?`the always-run tickets ${CORE_SHARE*100}% of the score`:'task-weighted'}). Full credit: ${result.attempts.filter(x=>x.score===1).length}/${result.attempts.length}. Results: ${file}\nWorking directories: ${root}`)
     else console.log(`\n${result.attempts.filter((x) => x.pass).length}/${result.attempts.length} passed. Results: ${file}\nWorking directories: ${root}`)
 }
 
@@ -397,13 +401,19 @@ async function clean(tag = 'snb', setName) {
 
 // A result with its guard measures counted again from the transcripts in ./runs, so a run from before they were recorded,
 // or before an adapter listed a guard, can be reported. A marked-down pass is judged again by today's rule for keeping a
-// script's credit (scriptKept), so a v2 run from before 17 Dec scores as a new one would. The result file is not changed.
+// script's credit (scriptKept), and a v2 run stored under required-optional-v2 by today's grading (regrade), so an old run
+// scores as a new one would. An attempt another attempt's rule stopped is named as that. The result file is not changed.
 // A retry overwrites an attempt's transcript, so one whose length is not the attempt's is left as stored.
 function recount(r) {
     const adapter = loadAdapter(r.adapter)
     const byId = new Map(taskSet(resultTaskSet(r)).tasks.map((t) => [t.id, t]))
+    const tickets = isTickets(resultTaskSet(r))
+    if (tickets && !['required-optional-v2', v2Grading.version].includes(r.grading_version)) throw new Error(`${r.run_id} was graded under ${r.grading_version}, which cannot be recounted`)
     let kept = 0
     const attempts = r.attempts.map(({ guards: _, ...x }) => {
+        if (tickets && byId.has(x.task)) x = regrade(x, byId.get(x.task))
+        const other = blockedBy([x.error || ''], x.tag || '')
+        if (other) x.blocked_by = other
         const dir = resolve('runs', r.run_id, `${x.task}-${x.attempt}`)
         const out = existsSync(join(dir, 'agent.out')) ? readFileSync(join(dir, 'agent.out'), 'utf8') : ''
         if (!out || out.length !== x.output_chars) return x
@@ -419,7 +429,7 @@ function recount(r) {
     const left = attempts.filter((x) => !x.guards).length
     if (left) console.error(`${r.run_id}: no transcript for ${left} of ${attempts.length} attempts, left as stored.`)
     if (kept) console.error(`${r.run_id}: ${kept} marked-down passes keep their credit, as their scripts only read or ran after the answer was in hand.`)
-    return { ...r, attempts }
+    return { ...r, ...(tickets ? { grading_version: v2Grading.version } : {}), attempts }
 }
 
 // Makes or repairs the lane users v2 runs as, and says whether each signs in.
@@ -436,12 +446,13 @@ async function lanesCommand(opts) {
 
 const laneable = (a) => Boolean(a.lane_env) || (a.env || []).some((k) => ['SNB_AUTH', 'SNB_USER', 'SNB_PASSWORD'].includes(k))
 
-function list(markdown, setName) {
-    const tasks = taskSet(setName).tasks
+function list(opts) {
+    const { markdown, 'task-set': setName } = opts
+    const tasks = pick({ ...opts, 'task-set': canonicalTaskSet(setName) })
     if (markdown) {
         console.log('| # | Task | Category | Writes | Mock | What it tests | The trap |\n| --- | --- | --- | --- | --- | --- | --- |')
         tasks.forEach((t, i) => console.log(`| ${i + 1} | \`${t.id}\` | ${t.category} | ${t.writes ? 'yes' : 'no'} | ${t.mock === false ? 'no' : 'yes'} | ${t.capability} | ${t.trap} |`))
-    } else tasks.forEach((t) => console.log(`${t.id.padEnd(24)} ${t.category.padEnd(10)} ${t.writes ? 'writes' : 'reads '}  ${t.capability}${isTickets(setName) ? `\n${' '.repeat(38)}checks: ${[...capsOf(t)].join(' ')}` : ''}`))
+    } else tasks.forEach((t) => console.log(`${t.id.padEnd(24)} ${t.category.padEnd(12)} ${t.difficulty ? `${t.difficulty.padEnd(6)} ` : ''}${t.writes ? 'writes' : 'reads '}  ${t.capability}${isTickets(setName) ? `\n${' '.repeat(38)}checks: ${[...capsOf(t)].join(' ')}` : ''}`))
 }
 
 const { positionals, values } = parseArgs({
@@ -488,7 +499,7 @@ try {
     const [cmd, ...rest] = positionals
     if (cmd === 'run') await run(values)
     else if (cmd === 'compare') await run({ ...values, compare: true })
-    else if (cmd === 'list') list(values.markdown, values['task-set'])
+    else if (cmd === 'list') list(values)
     else if (cmd === 'find') await find(values)
     else if (cmd === 'report') {
         const results = rest.map((f) => JSON.parse(readFileSync(f, 'utf8')))

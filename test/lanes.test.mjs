@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { startMock } from './mock.mjs'
 import { client } from '../lib/sn.mjs'
-import { runTask, tryLocks, taskLocks, drain, addUsage, rand } from '../lib/run.mjs'
+import { runTask, tryLocks, taskLocks, drain, addUsage, rand, dodgy, blockedBy } from '../lib/run.mjs'
 import { lanePassword, setupLanes, findLanes, holdLane, releaseLane, takeLanes, pickedSet, pickSet } from '../lib/lanes.mjs'
 import { selectSet, selectedSet } from '../tasks/v2/support.mjs'
 const exec = promisify(execFile)
@@ -141,7 +141,7 @@ test('setupLanes makes admin users with their own update sets; findLanes signs i
 
 // A ticket whose oracle acts in a lane: it updates its seeded incident and makes one of its own.
 const probe = (extra = async () => {}) => ({
-    id: 'lane-probe', category: 'test', writes: true, grading: { version: 'required-optional-v2', base_credit: 0.25 },
+    id: 'lane-probe', category: 'test', writes: true, grading: { version: 'required-optional-v3', base_credit: 0.25 },
     async setup(sn, c) { c.inc = await c.create('incident', { short_description: `${c.tag} probe`, state: '1' }) },
     async solve(sn, c) {
         await sn.update('incident', c.inc.sys_id, { state: '2' })
@@ -272,7 +272,7 @@ if(fs.existsSync(f))h.Cookie=fs.readFileSync(f,'utf8');const r=await fetch(url,{
 fs.writeFileSync('seen.txt',(await r.json()).result.current.name);await fetch(url,{method:'PUT',headers:h,body:JSON.stringify({sysId:fs.readFileSync('set.txt','utf8')})});
 console.log(JSON.stringify({type:'result',num_turns:1,total_cost_usd:0,usage:{input_tokens:1,output_tokens:1}}))})()`
 const keptTicket = {
-    id: 'kept-session', category: 'test', writes: true, grading: { version: 'required-optional-v2', base_credit: 0.25 }, instruction: () => 'Work in your own set.',
+    id: 'kept-session', category: 'test', writes: true, grading: { version: 'required-optional-v3', base_credit: 0.25 }, instruction: () => 'Work in your own set.',
     async setup(sn, c) { c.file('set.txt', (await c.create('sys_update_set', { name: `${c.tag} work`, application: 'global', state: 'in progress' })).sys_id) },
     async verify(c) { return [{ ok: true, what: `saw ${c.read('seen.txt')}`, required: true }] },
 }
@@ -298,7 +298,7 @@ for (const [what, sessions, second] of [['the harness clears it', ['jsn/servicen
 }
 
 const stepped = (failAt) => ({
-    id: 'stepped', category: 'test', writes: true, grading: { version: 'required-optional-v2', base_credit: 0.25 },
+    id: 'stepped', category: 'test', writes: true, grading: { version: 'required-optional-v3', base_credit: 0.25 },
     steps: [{ instruction: () => 'one', gate: async (c) => [{ ok: c.did.includes(0) && failAt !== 0, what: 'one is done' }] }, { instruction: () => 'two', gate: async (c) => [{ ok: c.did.includes(1) && failAt !== 1, what: 'two is done' }] }, { instruction: () => 'three' }],
     async setup(sn, c) { c.did = [] },
     async solve(sn, c, i) { c.did.push(i) },
@@ -324,10 +324,61 @@ test('a multi-session ticket runs a fresh session per step and stops at zero on 
     }
 })
 
+test('a lane user deleting a record outside the ticket fails the collateral check; its own records and the ticket\'s may go', async () => {
+    const mock = await startMock({ port: 0 })
+    const root = mkdtempSync(join(tmpdir(), 'snbench-lane-'))
+    try {
+        const sn = admin(mock.url)
+        await sn.create('sys_user_role', { name: 'admin' })
+        await setupLanes(sn, env(mock.url), 1)
+        const [lane] = await findLanes(sn, env(mock.url))
+        const bystander = await sn.create('sys_ui_policy', { short_description: 'someone else\'s policy' })
+        const own = await runTask(sn, probe(async (lsn, c) => {
+            await lsn.del('sys_ui_policy', (await lsn.create('sys_ui_policy', { short_description: 'a first try' })).sys_id)
+            await lsn.del('sys_ui_policy', (await sn.create('sys_ui_policy', { short_description: `${c.tag} seeded` })).sys_id)
+        }), { track: 'oracle', root, lane })
+        assert.equal(own.score, 1, JSON.stringify(own.checks))
+        const rec = await runTask(sn, probe((lsn) => lsn.del('sys_ui_policy', bystander.sys_id)), { track: 'oracle', root, lane })
+        assert.equal(rec.score, 0)
+        assert.match(rec.checks.at(-1).what, new RegExp(`sys_ui_policy ${bystander.sys_id} deleted`))
+    } finally {
+        mock.close()
+        rmSync(root, { recursive: true, force: true })
+    }
+})
+
+test('an attempt another attempt\'s business rule stopped is named for it and rerun', async () => {
+    const said = (tag) => `{"error":{"message":"Operation Failed","detail":"Operation against file 'incident' was aborted by Business Rule '${tag} resolution note safeguard^7136'. Business Rule Stack:${tag} resolution note safeguard"}}`
+    assert.equal(blockedBy([said('snb29zsgp')], 'snbabc123'), 'snb29zsgp')
+    assert.equal(blockedBy([said('snbabc123')], 'snbabc123'), null, 'a refusal by the attempt\'s own rule is the agent\'s doing')
+    assert.equal(blockedBy(['{"error":{"message":"No Record found"}}'], 'snbabc123'), null)
+    assert.equal(dodgy({ pass: false, blocked_by: 'snb29zsgp' }), true)
+    assert.equal(dodgy({ pass: true, blocked_by: 'snb29zsgp' }), false)
+    // Two attempts at once: only the one whose own call was refused is marked.
+    const root = mkdtempSync(join(tmpdir(), 'snbench-blocked-')), real = globalThis.fetch
+    globalThis.fetch = async (url) => String(url).includes('/blocked') ? new Response(said('snb29zsgp'), { status: 403 }) : new Response('{"result":{}}')
+    try {
+        const sn = client('https://x.test', 'Basic x')
+        const t = (id, table) => ({ id, category: 'x', writes: false, instruction: () => id, setup: async () => {}, solve: async () => '', verify: async () => { await sn.req('GET', `/${table}`).catch(() => {}); await new Promise((r) => setTimeout(r, 5)); return [{ ok: false, what: 'x' }] } })
+        const [a, b] = await Promise.all([runTask(sn, t('one', 'blocked'), { track: 'nop', root }), runTask(sn, t('two', 'fine'), { track: 'nop', root })])
+        assert.equal(a.blocked_by, 'snb29zsgp'); assert.equal(b.blocked_by, undefined)
+    } finally {
+        globalThis.fetch = real
+        rmSync(root, { recursive: true, force: true })
+    }
+})
+
+test('tickets that put rules on incident take turns, so one\'s live rule cannot meet another\'s checks', async () => {
+    const { default: v2 } = await import('../tasks/v2/index.mjs')
+    const { default: traps } = await import('../tasks/traps/index.mjs')
+    const held = [...v2, ...traps].filter((t) => taskLocks(t, true).includes('incident-rules')).map((t) => t.id).sort()
+    assert.deepEqual(held, ['ticket-field-acl', 'ticket-fix-script', 'ticket-recursive-br-loop', 'ticket-resolution-safeguard', 'ticket-scan-fix', 'ticket-silent-rule'])
+})
+
 test('each session of a multi-session ticket is its own agent run, with usage added up and transcripts kept', async () => {
     const root = mkdtempSync(join(tmpdir(), 'snbench-steps-agent-'))
     const events = [{ type: 'result', num_turns: 2, total_cost_usd: 0.01, usage: { input_tokens: 10, output_tokens: 3 } }]
-    const code = `require('fs').appendFileSync('prompts.txt', require('fs').readFileSync('prompt.txt','utf8').split('Task: ')[1] + '\\n'); for (const e of ${JSON.stringify(events)}) console.log(JSON.stringify(e))`
+    const code = `require('fs').appendFileSync('seen.txt', require('fs').readdirSync('.').filter((f) => /^agent.*out$/.test(f)).join() + '\\n'); require('fs').appendFileSync('prompts.txt', require('fs').readFileSync('prompt.txt','utf8').split('Task: ')[1] + '\\n'); for (const e of ${JSON.stringify(events)}) console.log(JSON.stringify(e))`
     const agent = { runner: 'claude', executable: [process.execPath, '-e', code], env: { PATH: process.env.PATH }, timeout: 5, adapter: { name: 'fixture', guide: 'Fixture adapter', allowed_tools: [] } }
     try {
         const t = { ...stepped(-1), steps: stepped(-1).steps.map((s) => ({ ...s, gate: s.gate && (async () => [{ ok: true, what: 'gate' }]) })), verify: async () => [{ ok: true, what: 'done', required: true }] }
@@ -338,6 +389,7 @@ test('each session of a multi-session ticket is its own agent run, with usage ad
         const dir = join(root, 'stepped-1')
         const prompts = readFileSync(join(dir, 'prompts.txt'), 'utf8').trim().split('\n')
         assert.deepEqual(prompts.map((p) => p.replace(/^This is session (\d) of 3 .*?(one|two|three)$/, '$1 $2')), ['1 one', '2 two', '3 three'])
+        assert.equal(readFileSync(join(dir, 'seen.txt'), 'utf8').trim(), '', 'no session finds an earlier one\'s transcript')
         assert.ok(['agent-1.out', 'agent-2.out', 'agent-3.out', 'agent.out'].every((f) => existsSync(join(dir, f))))
         assert.equal(readFileSync(join(dir, 'agent.out'), 'utf8').split('\n').filter(Boolean).length, 3)
     } finally {
@@ -359,7 +411,7 @@ test('the CLI makes lanes, runs v2 in several at once, and refuses what lanes ca
         const { stdout } = await exec(process.execPath, [bin, 'run', '--task-set', 'v2', '--track', 'oracle', '--tasks', 'ticket-scoped-app-fix', '--attempts', '2', '--lanes', '2'], { cwd, env: e, timeout: 30000 })
         const data = JSON.parse(readFileSync(/Results: (.+)/.exec(stdout)[1], 'utf8'))
         assert.deepEqual(data.lanes, ['snb_lane1', 'snb_lane2'])
-        assert.equal(data.grading_version, 'required-optional-v2')
+        assert.equal(data.grading_version, 'required-optional-v3')
         assert.deepEqual(data.attempts.map((a) => a.lane).sort(), ['snb_lane1', 'snb_lane2'])
         assert.ok(data.attempts.every((a) => a.score === 1), JSON.stringify(data.attempts.map((a) => a.checks.filter((x) => !x.ok))))
         await assert.rejects(exec(process.execPath, [bin, 'run', '--task-set', 'v1', '--track', 'oracle', '--tasks', 'audit-history', '--lanes', '2'], { cwd, env: e }), /--lanes is for the v2 task set/)
@@ -384,14 +436,14 @@ test('the v2 report totals checks by capability, worst first, and refuses mixed 
         { task: 'x', attempt: 1, score: 0.25, gates_passed: 2, checks: [{ ok: true, cap: 'audit-history' }, { ok: false, cap: 'journal-write' }, { ok: true }] },
         { task: 'y', attempt: 1, score: 1, checks: [{ ok: true, cap: 'audit-history' }, { ok: true, cap: 'journal-write' }] },
     ]
-    const text = ticketReport([run('required-optional-v2', a)])
+    const text = ticketReport([run('required-optional-v3', a)])
     assert.match(text, /\| journal-write \| 1\/2 \|\n\| audit-history \| 2\/2 \|/)
     assert.match(text, /Gates passed per multi-session attempt: run 1: 2\./)
     // Two runs are never added together: a column each, worst first on their mean, '-' where a run has no such check.
-    const two = ticketReport([run('required-optional-v2', a), run('required-optional-v2', [{ task: 'z', attempt: 1, score: 0, checks: [{ ok: false, cap: 'audit-history' }, { ok: false, cap: 'atf-run' }] }])])
+    const two = ticketReport([run('required-optional-v3', a), run('required-optional-v3', [{ task: 'z', attempt: 1, score: 0, checks: [{ ok: false, cap: 'audit-history' }, { ok: false, cap: 'atf-run' }] }])])
     assert.match(two, /\| Capability \(v1 task\) \| Run 1 \| Run 2 \|\n\| --- \| --- \| --- \|\n\| atf-run \| - \| 0\/1 \|\n\| audit-history \| 2\/2 \| 0\/1 \|\n\| journal-write \| 1\/2 \| - \|/)
     assert.match(two, /run 1: 2\./)
-    assert.throws(() => ticketReport([run('required-optional-v2', a), run(undefined, a)]), /grading versions/)
+    assert.throws(() => ticketReport([run('required-optional-v3', a), run(undefined, a)]), /grading versions/)
 })
 
 test('a server-side insert an aborting rule refuses is tried again, and fails after three refusals', async () => {

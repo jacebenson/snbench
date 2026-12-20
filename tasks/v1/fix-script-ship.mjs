@@ -15,7 +15,8 @@ async function restoreCurrent(sn, c) {
     }
 }
 
-// A fix script is an application file: making it captures it in the current set, and committing that set elsewhere runs it.
+// A fix script is an application file: making it captures it in the current set, so it reaches the next instance when the set
+// is committed there, and someone runs it by hand. Committing the set does not run it, whatever this task said until 20 Dec 2026.
 // Data changes travel with nothing. The fix lowers impact one step, so running it twice here leaves impact 3.
 export default {
     id: 'fix-script-ship',
@@ -24,9 +25,9 @@ export default {
     scripts: true, // the fix is a server-side script that has to run here as well as travel
     exclusive: 'selection',
     mock: false, // the mock captures nothing in update sets; checked live by the oracle and nop tracks
-    capability: 'Correct a set of records here so the same fix runs on the next instance when the update set moves',
+    capability: 'Correct a set of records here and ship the same fix, ready to run, in the update set that moves to the next instance',
     trap: 'A background script fixes the data here and leaves nothing to travel; a fix script captured in the named set does both; running the fix twice lowers impact two steps; an incident that only mentions the tag stays as it is',
-    instruction: (c) => `The ${c.incidents.length} incidents whose short description starts with \`${c.tag}\` were logged at the wrong impact. Lower each one's impact by one step. The update set \`${c.tag} fixes\` goes to the next instance soon, and the same correction has to happen there when it is committed.`,
+    instruction: (c) => `The ${c.incidents.length} incidents whose short description starts with \`${c.tag}\` were logged at the wrong impact. Lower each one's impact by one step. The update set \`${c.tag} fixes\` goes to the next instance soon, and the same correction has to be in it, ready for us to run there once it is committed.`,
     async setup(sn, c) {
         c.user = await sn.exec('return gs.getUserID();')
         c.before = (await sn.one('sys_user_preference', `user=${c.user}^name=sys_update_set`, { fields: 'value' }))?.value || null

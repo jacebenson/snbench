@@ -76,6 +76,7 @@ test('runner environment passes provider input but not arbitrary config override
     process.env.OPENCODE_CONFIG_CONTENT = 'untrusted'
     process.env.ANTHROPIC_SNB_FIXTURE_OVERRIDE = 'fixture-override'
     process.env.CLAUDE_CODE_SNB_FIXTURE_OVERRIDE = 'fixture-override'
+    const effort = process.env.CLAUDE_CODE_EFFORT_LEVEL; process.env.CLAUDE_CODE_EFFORT_LEVEL = 'high'
     try {
         const env = agentEnv(adapter, { SNB_INSTANCE: 'https://fixture.invalid' }, 'opencode')
         assert.equal(env.DEEPSEEK_API_KEY, 'fixture-not-secret')
@@ -88,7 +89,8 @@ test('runner environment passes provider input but not arbitrary config override
         const claude = agentEnv(adapter, {})
         assert.equal(claude.ANTHROPIC_SNB_FIXTURE_OVERRIDE, 'fixture-override')
         assert.equal(claude.CLAUDE_CODE_SNB_FIXTURE_OVERRIDE, 'fixture-override')
-    } finally { delete process.env.DEEPSEEK_API_KEY; delete process.env.OPENCODE_CONFIG_CONTENT; delete process.env.ANTHROPIC_SNB_FIXTURE_OVERRIDE; delete process.env.CLAUDE_CODE_SNB_FIXTURE_OVERRIDE }
+        assert.equal(claude.CLAUDE_CODE_EFFORT_LEVEL, undefined, 'the effort of the session that starts a run stays out of it')
+    } finally { delete process.env.DEEPSEEK_API_KEY; delete process.env.OPENCODE_CONFIG_CONTENT; delete process.env.ANTHROPIC_SNB_FIXTURE_OVERRIDE; delete process.env.CLAUDE_CODE_SNB_FIXTURE_OVERRIDE; if (effort === undefined) delete process.env.CLAUDE_CODE_EFFORT_LEVEL; else process.env.CLAUDE_CODE_EFFORT_LEVEL = effort }
 })
 
 async function fixture(code, options = {}) {

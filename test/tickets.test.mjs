@@ -63,7 +63,7 @@ test('v2 tickets are the default list, and v1 keeps the 48 operation tasks', asy
 test('the pilot tickets carry the v2 shape: a family, the unstated requirement, and a capability on every check', async () => {
     for (const t of pilot) {
         assert.ok(['admin','ship','investigate'].includes(t.category),t.id)
-        assert.equal(t.grading.version,'required-optional-v2')
+        assert.equal(t.grading.version,'required-optional-v3')
         for (const k of ['capability','rationale','trap','unstated']) assert.ok(t[k],`${t.id} ${k}`)
     }
     const {mock,sn,lane}=await instance(), root=mkdtempSync(join(tmpdir(),'snbench-pilot-shape-'))
@@ -89,7 +89,7 @@ test('the CLI runs and resumes the pilot tickets in a lane, records provenance, 
         const {stdout}=await exec(process.execPath,[bin,...run],{cwd,env,timeout:30000})
         const file=/Results: (.+)/.exec(stdout)[1]
         const data=JSON.parse(readFileSync(file,'utf8'))
-        assert.equal(data.task_set,'v2');assert.equal(data.grading_version,'required-optional-v2');assert.deepEqual(data.lanes,['snb_lane1'])
+        assert.equal(data.task_set,'v2');assert.equal(data.grading_version,'required-optional-v3');assert.deepEqual(data.lanes,['snb_lane1'])
         assert.deepEqual(data.attempts.map(a=>a.task),LISTED)
         assert.ok(data.attempts.every(a=>a.score===1 && a.lane==='snb_lane1'),JSON.stringify(data.attempts.filter(a=>a.score!==1)))
         assert.match(stdout,/Ticket score: 100.0%/)
@@ -156,7 +156,7 @@ for (const task of pilot) {
                 assert.deepEqual(rec.teardown_errors,[])
                 assert.ok(rec.phase_seconds.setup>=0 && rec.phase_seconds.verify>=0 && rec.phase_seconds.cleanup>=0)
                 if(track==='oracle') assert.ok(rec.checks.some(x=>x.cap==='collateral' && x.ok),'the lane run is checked for collateral changes')
-                const history=new Set(['syslog','sys_audit','sys_journal_field','sys_update_xml','sys_user_preference'])
+                const history=new Set(['syslog','sys_audit','sys_audit_delete','sys_journal_field','sys_update_xml','sys_user_preference'])
                 const leftover=[]
                 for(const [table,rows] of mock.store.tables) {
                     if(history.has(table))continue

@@ -26,7 +26,7 @@ async function call(sn, api, name) {
 const answers = (r, b) => r.status === 200 && r.body?.name === b.name && r.body?.floors === b.floors && r.body?.location === b.location
 
 export default {
-    id: 'ticket-scripted-rest', category: 'ship', writes: true, grading, locks: [], mock: false, // the mock serves no Scripted REST APIs
+    id: 'ticket-scripted-rest', category: 'ship', difficulty: 'easy', writes: true, grading, locks: [], mock: false, // the mock serves no Scripted REST APIs
     capability: 'Build a Scripted REST API resource to a spec, in a named update set, that answers correctly when called',
     rationale: 'Server-side development that ends in an endpoint: an API and its resource written against a spec, judged by calling it, and captured in the update set that ships it.',
     trap: 'GlideRecord hands back the floors as a string and the location as a sys_id, while the app wants a number and the location\'s name',
