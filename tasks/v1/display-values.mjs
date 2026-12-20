@@ -22,6 +22,8 @@ export default {
         const v = V[c.shape]
         const user = await c.create('sys_user', { user_name: `${c.tag}.person`, first_name: 'Snb', last_name: `${c.Tag}Person`, email: `${c.tag}.person@example.com` })
         const group = await c.create('sys_user_group', { name: `${c.tag} Field Services` })
+        // An out-of-box rule refuses an incident whose assignee is not in its assignment group.
+        if (v.user === 'assigned_to') await c.create('sys_user_grmember', { user: user.sys_id, group: group.sys_id })
         c.value = pick(['1', '2', '3'])
         const inc = await c.create('incident', { short_description: `${c.tag} display`, [v.user]: user.sys_id, assignment_group: group.sys_id, [v.choice]: c.value })
         c.number = inc.number

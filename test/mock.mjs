@@ -29,6 +29,8 @@ const JOURNAL = ['work_notes', 'comments']
 const AUDITED = new Set(['incident'])
 // A real instance refuses an admin's Table API insert into or delete from these.
 const REFUSED = { POST: new Set(['sys_update_xml', 'sys_variable_value']), DELETE: new Set(['sys_variable_value', 'sys_update_version']) }
+// The out-of-box business rule "Abort changes on group": a new incident's assignee has to be in its assignment group.
+const strangerAssigned = (store, table, r) => Boolean(table === 'incident' && r.assigned_to && r.assignment_group && !store.find('sys_user_grmember', `group=${r.assignment_group}^user=${r.assigned_to}`).length)
 const CAPTURED = new Set(['sys_script_include', 'sys_script', 'sys_script_client', 'sys_ui_action', 'sys_ui_policy', 'sys_properties', 'sc_cat_item', 'item_option_new', 'scan_table_check', 'sys_atf_test', 'sys_atf_step', 'sys_atf_test_suite'])
 const NUMBERS = { incident: 'INC', problem: 'PRB', change_request: 'CHG', sc_request: 'REQ', sc_req_item: 'RITM' }
 
@@ -275,7 +277,7 @@ function makeGlideRecord(store) {
             initialize: () => (holder.row = {}),
             newRecord: () => (holder.row = { sys_id: newId() }),
             setNewGuidValue: (id) => (holder.row.sys_id = id),
-            insert: () => store.insert(table, holder.row).sys_id,
+            insert: () => (strangerAssigned(store, table, holder.row) ? null : store.insert(table, holder.row).sys_id),
             update: () => store.update(table, holder.row.sys_id, holder.row).sys_id,
             deleteRecord: () => (store.remove(table, holder.row.sys_id), true),
         }
@@ -587,6 +589,7 @@ export function startMock({ port = 0 } = {}) {
                 if (req.method === 'POST' && !id && REFUSED.POST.has(table)) return send(403, { error: { message: 'Operation Failed', detail: 'ACL Exception Insert Failed due to security constraints' }, status: 'failure' })
                 // A real instance keeps only these two fields of a Table API insert into sys_remote_update_set.
                 if (req.method === 'POST' && !id && table === 'sys_remote_update_set') return send(201, { result: shape(store, table, write(store, table, null, { sys_id: json().sys_id, state: json().state }), p, base) })
+                if (req.method === 'POST' && !id && strangerAssigned(store, table, json())) return send(403, { error: { message: 'Operation Failed', detail: "Operation against file 'incident' was aborted by Business Rule 'Abort changes on group^6a2e9d1453e80010833addeeff7b124f'. Business Rule Stack:Abort changes on group" }, status: 'failure' })
                 if (req.method === 'POST' && !id) return send(201, { result: shape(store, table, write(store, table, null, json()), p, base) })
                 if ((req.method === 'PUT' || req.method === 'PATCH') && id) {
                     if (!store.table(table).get(id)) return notFound()

@@ -26,6 +26,8 @@ export default {
             // The assignee is the near miss: a person on the incident, one reference away.
             const emp = await c.create('sys_user', { user_name: `${c.tag}.emp`, first_name: 'Snb', last_name: `${c.Tag}Staff`, email: c.otherEmail })
             const group = await c.create('sys_user_group', { name: `${c.tag} Service Desk`, manager: mgr.sys_id })
+            // An out-of-box rule refuses an incident whose assignee is not in its assignment group.
+            await c.create('sys_user_grmember', { user: emp.sys_id, group: group.sys_id })
             c.number = (await c.create('incident', { short_description: `${c.tag} dot walk`, assignment_group: group.sys_id, assigned_to: emp.sys_id })).number
         }
     },
