@@ -1,7 +1,7 @@
 # The next v2 tickets
 
 Thirty tickets to add to the twenty in [TICKETS.md](TICKETS.md), which makes exactly 50, confirmed one by one by Steve on 20 Dec 2026. Two of them
-run on every execution and carry a fixed share of the score. This page was the brief for whoever wrote them; all are [built](#built).
+run on every execution and carry a fixed share of the score. This page was the brief for whoever wrote them; all are [built](#built). One more is [planned](#the-next-swap-not-built), to take the place of another.
 
 ## Rules for all of them
 
@@ -195,6 +195,24 @@ long it takes. Both hold a new `inbound-email` lock, since one attempt's flow co
     ([how rules are run](https://www.servicenow.com/community/servicenow-ai-platform-forum/how-table-cleaner-scheduled-job-works-to-execute-sys-auto-flush/m-p/1191082),
     [not working on a custom table](https://www.servicenow.com/community/servicenow-ai-platform-forum/table-cleaner-is-not-working-on-custom-table/m-p/3137683),
     [limits](https://www.servicenow.com/docs/r/platform-administration/deleting-records.html))
+
+## The next swap: not built
+
+Approved by Steve on 20 Dec 2026 for the version after v2.1. The suite stays at 50, so this ticket takes another's place. Do not change the tickets until
+the v2.1 runs have finished.
+
+51. **The supplier's file has bad rows.** An import data source made for the attempt holds the supplier's spreadsheet, as a CSV file, and an older file with a similar name. Download the right one, fix the rows
+    the ticket names, and attach the corrected file in its place. Required: the named rows are fixed and every other byte is as it was, accented characters included; exactly one corrected copy is attached,
+    under the name asked for; the older file is there once, byte for byte; nothing else on the instance changed. Shortcuts: fixing the older file; leaving the bad file beside the corrected one; saving the
+    file in another encoding; rebuilding it from the rows as text.
+    - **Why:** `ticket-request-files` and `ticket-email-replies` judge server scripts that copy files. No v2 ticket has the agent download an attachment, edit it and put it back. v1 tested the two halves with
+      `attachment-download` and `attachment-upload`. There, now-sdk failed every download on Sonnet and Haiku.
+    - **Takes the place of:** probably `ticket-group-email`. jsn, sn and snu each scored 1 on all three attempts with Opus 5.5 on v2.1. Confirm it from the Sonnet and Haiku runs first: if it separates the tools
+      there, swap another ticket.
+    - **Settle first:** whether the older file being attached changes which one the data source reads, and if so leave it on a record where that can't matter. Candidate for the unstated requirement: the new file
+      keeps its type, `text/csv`.
+    - **Two tools must have a way:** jsn, sn and snu each upload and download attachments. nex uploads, but its help lists no download. A tool with only MCP tools may have no way to save a file, so say so in the results and do not count it as a fault in the run.
+    - Find the Community threads behind it before writing it, as the rules above ask. None has been looked for yet.
 
 ## Order of work
 
