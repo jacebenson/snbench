@@ -12,9 +12,9 @@ ship through update sets, deliver an app, investigate), graded on the outcome wi
 required gates and weighted partial credit, under `tasks/v2/`. Some run over two or three
 fresh agent sessions. It is the default task set; `--task-set v1` runs the original tasks, and
 `--task-set traps` runs four more tickets, scored apart, on platform traps ([docs/TICKETS.md](docs/TICKETS.md)). v2 runs each agent as a lane user
-that `snbench lanes` makes, and `--lanes 3` runs three attempts at once, each lane waiting
-only for the instance machinery its ticket needs (an update set commit or app install, the
-ATF runner, making a table). The original 48 tasks live in `tasks/v1/` and stay the
+that `snbench lanes` makes, and `--lanes 3` runs three attempts at once, never two at the same
+ticket, each lane waiting only for that and for the instance machinery its ticket needs (such as the
+ATF runner). The original 48 tasks live in `tasks/v1/` and stay the
 diagnostic layer: every v2 check names the v1 task whose capability it exercises. V2
 became the default on 11 Dec 2026, after a Sonnet calibration found no check faults; a
 stored result with no task set is read as v1. Scores between
@@ -147,8 +147,9 @@ node bin/snbench.mjs compare --task-set v2 --adapter jsn --model sonnet \
 ```
 
 Each `--arm` names a folder holding that build's `jsn`, put first on `PATH` for that arm's agents. Every
-attempt runs once per arm, back to back, or side by side with `--lanes 2`, so both arms meet the same
-instance load, and which arm goes first changes from pair to pair. `--sample 6` picks six tasks from the
+attempt runs once per arm, one soon after the other, so both arms meet much the same instance load, and which
+arm goes first changes from pair to pair. The two never run at once, as the second could see what the first had built;
+`--lanes 2` runs two tickets at a time. `--sample 6` picks six tasks from the
 set (after `--tasks` or `--category`), a different six each time unless `--seed` is given. The seed decides the sample, the order of each pair and each
 ticket's wording; compare makes one up and records it, and `--seed` repeats a run's choices. `--sample`
 and `--seed` work on `run` too.
