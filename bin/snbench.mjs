@@ -18,7 +18,7 @@ import { fetchCostBasis, applyCostProvenance } from '../lib/pricing.mjs'
 import { report } from '../lib/report.mjs'
 import { progressTable, progressDisplay } from '../lib/progress.mjs'
 import tasks from '../tasks/v1/index.mjs'
-import { taskSet, coreOf, canonicalTaskSet, resultTaskSet, isTickets } from '../lib/tasksets.mjs'
+import { taskSet, coreOf, canonicalTaskSet, resultTaskSet, isTickets, attemptPlan } from '../lib/tasksets.mjs'
 import { ticketMean, ticketScore, weighs, CORE_SHARE, solved } from '../lib/ticket-report.mjs'
 import { grading as v2Grading } from '../tasks/v2/support.mjs'
 import { parseArms, sample, mix, capsOf, variantOf, armOrder, armPath, compareText } from '../lib/compare.mjs'
@@ -32,7 +32,7 @@ const USAGE = `snbench ${VERSION}: a benchmark for ServiceNow CLIs and MCP serve
 
   snbench list [--markdown] [--task-set v1|v2|traps] [--sample 10]
   snbench run --adapter <name> [--track agent|oracle|nop] [--model haiku] [--tasks a,b]
-              [--category c] [--reads-only] [--attempts 1] [--timeout 900] [--budget 2]
+              [--category c] [--reads-only] [--attempts 1] [--core-attempts 9] [--timeout 900] [--budget 2]
               [--agent claude|opencode] [--agent-cmd "<template>"] [--out results] [--resume results/<run>.json]
               [--label "what this run tries"] [--task-set v1|v2|traps] [--lanes 1 | --jobs 2] [--cap a,b] [--sample 5 --seed s]
   snbench compare --arm main=<folder> --arm branch=<folder> [any run option]
@@ -154,6 +154,9 @@ async function run(opts) {
     opts.sample ??= prior?.sample
     const list = pick(opts)
     const attempts = Number(opts.attempts || 1)
+    // The always-run tickets carry 10% of the score each, so a run can give them more attempts than the rest.
+    const coreAttempts = Number(opts['core-attempts'] ?? prior?.core_attempts ?? attempts)
+    const count = (task) => (task.core && isTickets(opts['task-set']) ? coreAttempts : attempts)
     const lanesWanted = Number(opts.lanes || 1)
     if (!Number.isInteger(lanesWanted) || lanesWanted < 1) throw new Error('--lanes is a positive whole number')
     if (opts.lanes && !isTickets(opts['task-set'])) throw new Error('--lanes is for the v2 task set; v1 tasks act as SNB_USER')
@@ -162,6 +165,7 @@ async function run(opts) {
     if (isTickets(opts['task-set'])) {
         if (!list.length) throw new Error('No ticket tasks selected')
         if (!Number.isInteger(attempts) || attempts < 1) throw new Error('Ticket attempts must be a positive integer')
+        if (!Number.isInteger(coreAttempts) || coreAttempts < 1) throw new Error('--core-attempts is a positive whole number')
         if (opts.jobs && (!Number.isInteger(jobs) || jobs < 1)) throw new Error('--jobs is a positive whole number')
         if (opts.jobs && opts.lanes) throw new Error('--jobs makes its own temporary lanes, so give --lanes or --jobs, not both')
         if (track === 'agent' && !laneable(adapter)) throw new Error(`v2 runs each agent as a lane's own ServiceNow user, and the ${adapter.name} adapter signs in from its own stored profile. Give adapters/${adapter.name}/adapter.json a lane_env naming the environment variables the tool reads credentials from, as adapters/jsn does.`)
@@ -234,13 +238,14 @@ async function run(opts) {
         discarded: [],
     }
     if (prior) Object.assign(result, prior, { resumed: [...(prior.resumed || []), { date: result.date, ...revision(opts['task-set']) }] }, opts.sample ? { sample: Number(opts.sample) } : {})
+    if (coreAttempts !== attempts && list.some((t) => t.core)) result.core_attempts = coreAttempts
     const out = resolve(opts.out || 'results')
     mkdirSync(out, { recursive: true })
     const file = prior ? resolve(opts.resume) : join(out, `${runId}-${isTickets(opts['task-set']) ? `${opts['task-set']}-` : ''}${adapter.name}-${track}${track === 'agent' ? '-' + encodeURIComponent(model) : ''}${opts.compare ? '-compare' : ''}.json`)
 
     // Several lanes print complete lines, since one rewritten row cannot show attempts running at once.
     const many = jobs > 1 || lanes?.length > 1
-    const progress = progressDisplay(progressTable(list, attempts), many || opts.compare ? { stream: { write: (t) => process.stdout.write(t), isTTY: false } } : {})
+    const progress = progressDisplay(progressTable(list, count), many || opts.compare ? { stream: { write: (t) => process.stdout.write(t), isTTY: false } } : {})
     if (opts.sample) console.log(`${list.length} of ${taskSet(opts['task-set']).tasks.length} tasks, ${attempts} attempt${attempts > 1 ? 's' : ''} each: ${list.map((t) => t.id).join(', ')}${mix(list) ? ` (${mix(list)})` : ''}`)
     progress.header()
     async function attempt(task, n, label, lane, arm) {
@@ -292,12 +297,11 @@ async function run(opts) {
     const save = () => writeFileSync(file, JSON.stringify(result, null, 2))
 
     const queue = []
-    for (const task of list) for (let n = 1; n <= attempts; n++) for (const arm of armOrder(arms, opts.seed, task.id, n)) {
+    // Attempts at one ticket take turns (taskLocks), so a ticket set runs every ticket's first attempt before any has its second:
+    // ticket by ticket, the last one's attempts would run alone at the end, seven minutes more on a run of two hours.
+    for (const { task, n } of attemptPlan(list, count, isTickets(opts['task-set']))) for (const arm of armOrder(arms, opts.seed, task.id, n)) {
         if (!result.attempts.some((a) => a.task === task.id && a.attempt === n && a.arm === arm.name)) queue.push({ task, n, arm, label: arm.name ? ` [${arm.name}]` : '' })
     }
-    // Attempts at one ticket take turns (taskLocks), so every ticket has its first attempt before any has its second: ticket by
-    // ticket, the last one's attempts would run alone at the end, seven minutes more on a run of two hours.
-    if (isTickets(opts['task-set'])) queue.sort((a, b) => a.n - b.n)
     // --jobs: the temporary lanes are made now and removed when the run ends, however it ends.
     if (jobs) {
         lanes = await createWorkers(sn, runId, Math.max(1, Math.min(jobs, queue.length)), { log: console.log })
@@ -325,7 +329,7 @@ async function run(opts) {
         if (jobs) await removeWorkers(sn, lanes, { log: console.log })
     }
     if (opts.compare) console.log(`\n${compareText(result)}\nResults: ${file}\nWorking directories: ${root}`)
-    else if (isTickets(result.task_set)) console.log(`\nSolved: ${(ticketMean(result.attempts,solved)*100).toFixed(1)}%. Ticket score: ${(ticketScore(result.attempts,coreOf(result))*100).toFixed(1)}% (both raw, ${weighs(result.attempts,coreOf(result))?`the always-run tickets ${CORE_SHARE*100}% of the score`:'task-weighted'}). Full credit: ${result.attempts.filter(x=>x.score===1).length}/${result.attempts.length}. Results: ${file}\nWorking directories: ${root}`)
+    else if (isTickets(result.task_set)) console.log(`\nSolved: ${(ticketMean(result.attempts,solved)*100).toFixed(1)}%. Ticket score: ${(ticketScore(result.attempts,coreOf(result))*100).toFixed(1)}% (both raw, ${weighs(result.attempts,coreOf(result))?`the always-run tickets ${CORE_SHARE*100}% of the score; every ticket equal: ${(ticketMean(result.attempts)*100).toFixed(1)}%`:'task-weighted'}). Full credit: ${result.attempts.filter(x=>x.score===1).length}/${result.attempts.length}. Results: ${file}\nWorking directories: ${root}`)
     else console.log(`\n${result.attempts.filter((x) => x.pass).length}/${result.attempts.length} passed. Results: ${file}\nWorking directories: ${root}`)
 }
 
@@ -476,6 +480,7 @@ const { positionals, values } = parseArgs({
         category: { type: 'string' },
         'reads-only': { type: 'boolean' },
         attempts: { type: 'string' },
+        'core-attempts': { type: 'string' },
         timeout: { type: 'string' },
         budget: { type: 'string' },
         'agent-cmd': { type: 'string' },
