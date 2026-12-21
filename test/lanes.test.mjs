@@ -415,6 +415,29 @@ test('a multi-session ticket runs a fresh session per step and stops at zero on 
     }
 })
 
+test('the store-sync properties the platform stamps in a lane user\'s name are nobody\'s change, and another property still is', async () => {
+    const mock = await startMock({ port: 0 })
+    const root = mkdtempSync(join(tmpdir(), 'snbench-lane-'))
+    try {
+        const sn = admin(mock.url)
+        await sn.create('sys_user_role', { name: 'admin' })
+        await setupLanes(sn, env(mock.url), 1)
+        const [lane] = await findLanes(sn, env(mock.url))
+        // The client refuses to write properties, so this goes round it, as the platform does.
+        const write = async (auth, method, path, body) => (await (await fetch(`${mock.url}/api/now/table/sys_properties${path}`, { method, headers: { Authorization: auth, 'Content-Type': 'application/json' }, body: JSON.stringify(body) })).json()).result
+        const sync = await write(sn.auth, 'POST', '', { name: 'sn_appclient.apps_last_sync_time', value: '1' })
+        const other = await write(sn.auth, 'POST', '', { name: 'glide.ui.escape_text', value: 'true' })
+        const run = (...ids) => runTask(sn, probe(async (lsn) => { for (const id of ids) await write(lsn.auth, 'PATCH', `/${id}`, { value: '2' }) }), { track: 'oracle', root, lane })
+        assert.equal((await run(sync.sys_id)).checks.at(-1).ok, true)
+        const col = (await run(sync.sys_id, other.sys_id)).checks.at(-1)
+        assert.equal(col.ok, false)
+        assert.ok(col.what.includes(other.sys_id) && !col.what.includes(sync.sys_id), col.what)
+    } finally {
+        mock.close()
+        rmSync(root, { recursive: true, force: true })
+    }
+})
+
 test('a lane user deleting a record outside the ticket fails the collateral check; its own records and the ticket\'s may go', async () => {
     const mock = await startMock({ port: 0 })
     const root = mkdtempSync(join(tmpdir(), 'snbench-lane-'))
