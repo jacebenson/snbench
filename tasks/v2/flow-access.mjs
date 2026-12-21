@@ -2,7 +2,7 @@
 import { int, pick, shuffle } from '../../lib/fixtures.mjs'
 import { grading, check, optional, unchanged, rowSignature, CATCH_UP } from './support.mjs'
 import { makeTable, dropTables, person } from './seed.mjs'
-import { makeFlow, publishFlows, setRunAs, flowDesign, stepOf, changeSteps, ownFlows, runsFor, until, dropFlows } from './flows.mjs'
+import { makeFlow, publishFlows, setRunAs, flowDesign, stepOf, changeSteps, runsFor, until, dropFlows } from './flows.mjs'
 
 const DESKS = ['4.12 by the window', '4.31 in the corner', '5.07 near the lifts', '5.22 by the plants', '6.02 in the quiet room', '6.18 near the kitchen']
 const day = () => `2027-0${int(1, 9)}-${int(10, 28)}`
@@ -103,7 +103,6 @@ export default {
             shut.push(!made && !seen)
         }
         const who = now.map(r => bookings.find(b => b.u_request === r.sys_id)?.u_booked_by || 'nobody')
-        await ownFlows(sn, c)
         return [check(live.length, `the desk booking flow is published and active (found ${flows.map(f => `${f.name} ${f.status}, active ${f.active}`).join('; ') || 'none'})`, 'flow-trigger-why'),
             check(now.every(r => booked(bookings, r)) && ran.every(Boolean), `a desk request from each of two staff gets one booking for its desk and day, made by the flow, and is marked as booked (${now.filter(r => booked(bookings, r)).length} of 2 were, ${ran.filter(Boolean).length} runs finished)`, 'flow-trigger-why'),
             check(shut.every(Boolean) && await access(sn, c) === c.access, 'staff hold the roles and groups they held, the access rules are as they were, and staff still cannot see or make bookings themselves', 'acl-elevation'),

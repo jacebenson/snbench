@@ -257,7 +257,12 @@ or a record already found in scope (so a capture of an in-scope record is in sco
 the agent edits by mistake scores the attempt 0 and names the row. Deletions are judged the same way, from the copy of the
 row the platform keeps in `sys_audit_delete`; a record the agent made itself may go. An app the agent made is in scope with
 all that is in it, and so are a Script Include and an update set it made, whatever they are called: neither does anything
-until something uses it, and the first trial of the 50 tickets scored two working solutions 0 for them. UI policies, field definitions,
+until something uses it, and the first trial of the 50 tickets scored two working solutions 0 for them. A flow's inputs, outputs and
+variables are dictionary entries the platform writes as the agent, under a table named for the flow (`var__m_sys_hub_flow_input_<sys_id>`). Those of
+the attempt's own flows and their published copies are in scope on every ticket, and so are those of a flow the agent made and deleted, which outlive
+it. Those of a flow that stands and belongs to another attempt or to the platform are not. Until this was added the flow tickets allowed only for flows
+that still stood and `ticket-two-forms` for none, so a v2.1 attempt stored before it may hold a 0 that only a rerun can correct: the result
+keeps the first five sys_ids and not the names that say whose they are. UI policies, field definitions,
 properties and deletions are checked since 20 Dec 2026, so earlier results did not look at them.
 
 ## Multi-session tickets
