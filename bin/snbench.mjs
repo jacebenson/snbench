@@ -8,7 +8,7 @@ import { createHash } from 'node:crypto'
 import { connect } from '../lib/sn.mjs'
 import { runTask, rand, dodgy, drain, scriptKept, blockedBy } from '../lib/run.mjs'
 import { scoreTicket, regrade } from '../lib/ticket-score.mjs'
-import { setupLanes, findLanes, takeLanes } from '../lib/lanes.mjs'
+import { setupLanes, findLanes, takeLanes, pinLanes } from '../lib/lanes.mjs'
 import { createWorkers, removeWorkers } from '../lib/workers.mjs'
 import { installTools } from '../lib/adapter-auth.mjs'
 import { DEFAULT_AGENT, agentEnv, guards, runAgent, stopAgents, stopping, throwIfStopping } from '../lib/agents.mjs'
@@ -34,7 +34,7 @@ const USAGE = `snbench ${VERSION}: a benchmark for ServiceNow CLIs and MCP serve
   snbench run --adapter <name> [--track agent|oracle|nop] [--model haiku] [--tasks a,b]
               [--category c] [--reads-only] [--attempts 1] [--core-attempts 9] [--timeout 900] [--budget 2]
               [--agent claude|opencode] [--agent-cmd "<template>"] [--out results] [--resume results/<run>.json]
-              [--label "what this run tries"] [--task-set v1|v2|traps] [--lanes 1 | --jobs 2] [--cap a,b] [--sample 5 --seed s]
+              [--label "what this run tries"] [--task-set v1|v2|traps] [--lanes 1 [--lane-user snb_lane6] | --jobs 2] [--cap a,b] [--sample 5 --seed s]
   snbench compare --arm main=<folder> --arm branch=<folder> [any run option]
   snbench lanes [--count 3]
   snbench find --adapter <name> [--model haiku] [--tasks a,b] [--attempts 1] [--jobs 1]
@@ -168,6 +168,7 @@ async function run(opts) {
         if (!Number.isInteger(coreAttempts) || coreAttempts < 1) throw new Error('--core-attempts is a positive whole number')
         if (opts.jobs && (!Number.isInteger(jobs) || jobs < 1)) throw new Error('--jobs is a positive whole number')
         if (opts.jobs && opts.lanes) throw new Error('--jobs makes its own temporary lanes, so give --lanes or --jobs, not both')
+        if (opts.jobs && opts['lane-user']) throw new Error('--jobs makes its own temporary lanes, so give --lane-user or --jobs, not both')
         if (track === 'agent' && !laneable(adapter)) throw new Error(`v2 runs each agent as a lane's own ServiceNow user, and the ${adapter.name} adapter signs in from its own stored profile. Give adapters/${adapter.name}/adapter.json a lane_env naming the environment variables the tool reads credentials from, as adapters/jsn does.`)
         if (opts['agent-cmd']) throw new Error('v2 requires a built-in runner with task-local file permissions')
     }
@@ -184,7 +185,8 @@ async function run(opts) {
     if (isTickets(opts['task-set']) && !jobs) {
         const all = await findLanes(sn, process.env)
         if (!all.length) throw new Error('v2 runs as lane users, and this instance has none. Make them with: snbench lanes --count 3')
-        lanes = await takeLanes(all, lanesWanted, { log: console.log })
+        const pinned = pinLanes(all, opts['lane-user'])
+        lanes = await takeLanes(pinned, lanesWanted, { log: console.log })
         for (const l of lanes) await l.sn.req('GET', '/api/now/table/sys_user?sysparm_limit=1&sysparm_fields=sys_id').catch((e) => { throw new Error(`Lane user ${l.user_name} cannot sign in (${e.status}). Run snbench lanes --count ${all.length} to repair it.`) })
         if (lanes.length < lanesWanted) console.log(`  ${lanes.length} of ${lanesWanted} lanes are free; running ${lanes.length}`)
     }
@@ -490,6 +492,7 @@ const { positionals, values } = parseArgs({
         tag: { type: 'string' },
         jobs: { type: 'string' },
         lanes: { type: 'string' },
+        'lane-user': { type: 'string' },
         arm: { type: 'string', multiple: true },
         cap: { type: 'string' },
         sample: { type: 'string' },
