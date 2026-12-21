@@ -105,7 +105,7 @@ node bin/snbench.mjs run --adapter jsn --model sonnet --sample 10 --attempts 3
 
 The ten are an even mix of hard, medium and easy, spread over the categories, and every tool gets the same ones, so their
 scores can be set side by side. `docs/TICKETS.md` says which ticket is which. A sample always holds the two always-run tickets,
-`ticket-update-set` and `ticket-scoped-app`, and they make up 20% of the score whatever the size of the run. Ten are always part of the twenty a larger sample picks, and `--resume <result.json> --sample 20`
+`ticket-update-set` and `ticket-scoped-app`, and they make up 20% of the score whatever the size of the run. Each counts six times an ordinary ticket, and its score jumps between a few values, so `--core-attempts 9` gives those two nine attempts while the rest keep `--attempts`; their extra attempts are spread through the run. The report prints the score with every ticket equal beside the weighted one. Ten are always part of the twenty a larger sample picks, and `--resume <result.json> --sample 20`
 carries a run of ten on to twenty. `--seed` picks a different ten. A report of runs that did not attempt the same tickets says so.
 
 Fewer tickets cost less and tell less. On the 13 to 17 Dec 2026 runs, at three attempts a ticket, the

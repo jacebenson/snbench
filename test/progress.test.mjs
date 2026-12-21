@@ -97,3 +97,11 @@ test('real CLI against mock preserves ordered results and emits plain progress f
         }
     } finally { mock.close() }
 })
+
+test('a task with more attempts takes its own share of the numbering', () => {
+    const tasks = [{ id: 'a' }, { id: 'core', core: true }, { id: 'b' }]
+    const p = progressTable(tasks, (t) => (t.core ? 9 : 3))
+    assert.match(p.start(tasks[0], 3), /^ 3\/15 \| /)
+    assert.match(p.start(tasks[1], 9), /^12\/15 \| /)
+    assert.match(p.start(tasks[2], 1), /^13\/15 \| /)
+})
