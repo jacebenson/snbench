@@ -286,7 +286,7 @@ cancelled, so its adapter carries a Claude Code hook that says yes, as a person 
 Each run writes `results/<run>.json`: the tool and its version, the model, the exact agent
 command, the instance build, the benchmark commit and task digest, and per attempt the
 checks, tokens, cost, turns, seconds, any cleanup error, and any script it was marked down for. The agent's prompt and output
-for every attempt stay in `runs/<run>/`.
+for every attempt stay in `runs/<run>/`; a try that was set aside and run again keeps its own, in `<task>-<attempt>-discarded-1` and up.
 
 `snbench report` puts runs side by side. Its score is the mean over tasks of each task's
 mean credit: a pass earns 1, a pass that ran a background script 0.10 (see Scripts are
@@ -368,7 +368,8 @@ shows an instance error, since the error may be what sent the agent to a script.
 report shows both figures, and how many attempts were rerun. Tokens, cost, turns and
 seconds come only from full-credit attempts whose output shows neither, and seconds are the agent's
 own, without the harness's seeding and cleanup. A tool that retries a 500 or a timeout
-without saying so still looks slower than it is.
+without saying so still looks slower than it is. The 500 the platform gives a request whose body it cannot read
+("Invalid Request Body") is the tool's or the agent's own mistake, and counts.
 
 ### Scripts are marked down
 

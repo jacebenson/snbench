@@ -24,10 +24,18 @@ async function look(sn, c) {
     return { app: app?.sys_id ? app : null, table, cols, at, role, built: COLUMNS.every(([k]) => at[k]) && cols.find((r) => r.element === at.borrower)?.reference === 'sys_user' }
 }
 
-// Application files the agent's user made in Global since the attempt began: the app should have needed none.
+// Rows in Global the platform writes in the lane user's name while an app is built: the record it keeps of each delete, and what its own
+// business rules add for a new role ("Sync Embedded Help Role Priority") or access rule ("Notify MID servers of ACL change"). Until
+// 22 Dec 2026 they counted as the agent's, and eight attempts that had done everything asked scored 0.
+const PLATFORM = ['sys_metadata_delete', 'sys_embedded_help_role', 'ecc_queue_authorization_policy']
+// Nor is a list layout for the platform's own module table, which two of nex's attempts had with no call that made one.
+const platformRow = (r) => r.sys_class_name === 'sys_ui_list' && r.sys_name === 'sys_ui_module'
+
+// Application files the agent's user made in Global since the attempt began and left there: the app should have needed none.
+// One it made there by mistake and took away again is not held against it.
 async function strays(sn, c) {
     if (!c.lane || !c.since) return []
-    return (await sn.query('sys_metadata', `sys_created_by=${c.lane.user_name}^sys_scope=global^ORDERBYDESCsys_created_on`, { fields: 'sys_id,sys_class_name,sys_name,sys_created_on', limit: 200 })).filter((r) => r.sys_created_on >= c.since)
+    return (await sn.query('sys_metadata', `sys_created_by=${c.lane.user_name}^sys_scope=global^sys_class_nameNOT IN${PLATFORM}^ORDERBYDESCsys_created_on`, { fields: 'sys_id,sys_class_name,sys_name,sys_created_on', limit: 200 })).filter((r) => r.sys_created_on >= c.since && !platformRow(r))
 }
 
 // What each person can do, tried over the Table API as them: someone given the app's role, and someone without it.

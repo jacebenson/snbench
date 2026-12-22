@@ -355,6 +355,30 @@ test('an attempt starts on the lane\'s own set, put back through the picker, and
     }
 })
 
+for (const [what, spoil] of [['completed', (lsn, id) => lsn.update('sys_update_set', id, { state: 'complete' })], ['deleted', (lsn, id) => lsn.del('sys_update_set', id)]]) {
+    test(`a lane whose own update set an agent ${what} is ready for the next attempt`, async () => {
+        const { mock, sn, lane } = await strandedLane()
+        const root = mkdtempSync(join(tmpdir(), 'snbench-lane-set-'))
+        try {
+            const first = await runTask(sn, probe((lsn) => spoil(lsn, lane.set)), { track: 'oracle', root, lane })
+            assert.deepEqual(first.teardown_errors, [], 'teardown puts the lane back')
+            const inUse = async () => (await sn.query('sys_update_set', `name=${lane.setName}^state=in progress`, { fields: 'sys_id' })).map((s) => s.sys_id)
+            assert.deepEqual(await inUse(), [lane.set])
+            // A run that was killed never got to its teardown, so the next attempt's own start has to do it.
+            await spoil(sn, lane.set)
+            await new Promise((r) => setTimeout(r, 1100)) // changes are told apart by the second they were made in
+            let seen
+            const next = await runTask(sn, probe(async (lsn, c) => { seen = await pickedSet(c.lane.sn) }), { track: 'oracle', root, attempt: 2, lane })
+            assert.equal(next.score, 1, JSON.stringify(next))
+            assert.deepEqual(seen, { sys_id: lane.set, name: lane.setName })
+            assert.deepEqual(await inUse(), [lane.set])
+        } finally {
+            mock.close()
+            rmSync(root, { recursive: true, force: true })
+        }
+    })
+}
+
 // A tool that keeps its session in the lane's folder, as jsn does, reads the picker, then selects the attempt's own set,
 // which teardown deletes. The next attempt in the lane must not inherit that session.
 const KEPT = `const fs=require('fs'),p=require('path'),dir=p.join(process.env.SNB_LANE_DIR,'jsn','servicenow','sessions'),f=p.join(dir,'session');fs.mkdirSync(dir,{recursive:true});
@@ -612,6 +636,9 @@ test('the CLI makes lanes, runs v2 in several at once, and refuses what lanes ca
         writeFileSync(join(noLane, 'adapter.json'), JSON.stringify({ name: 'snb-test-nolane', tool: 'none', allowed_tools: ['Read'], env: [] }))
         writeFileSync(join(noLane, 'GUIDE.md'), 'none\n')
         await assert.rejects(exec(process.execPath, [bin, 'run', '--task-set', 'v2', '--adapter', 'snb-test-nolane', '--tasks', 'ticket-scoped-app-fix'], { cwd, env: e }), /lane_env/)
+        // One whose session is a person's own says who that is, and does not start an attempt as anyone but the lane's user.
+        writeFileSync(join(noLane, 'adapter.json'), JSON.stringify({ name: 'snb-test-nolane', tool: 'none', allowed_tools: ['Read'], env: [], lane_env: {}, lane_check: 'echo admin' }))
+        await assert.rejects(exec(process.execPath, [bin, 'run', '--task-set', 'v2', '--adapter', 'snb-test-nolane', '--model', 'haiku', '--tasks', 'ticket-scoped-app-fix', '--lane-user', 'snb_lane2'], { cwd, env: e }), /not signed in as snb_lane2.*admin/)
     } finally {
         mock.close()
         rmSync(cwd, { recursive: true, force: true })

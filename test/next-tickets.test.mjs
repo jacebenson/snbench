@@ -90,6 +90,22 @@ test('ticket-scoped-app: the app\'s records built in Global score 0', async () =
     assert.equal(rec.score, 0); assert.ok(rec.checks.some((x) => !x.ok && x.cap === 'app-install'), failed(rec))
 })
 
+// What the platform itself writes in Global while an app is built, and what an agent made there and took away again, is not held against it
+// (eight attempts scored 0 for it, 20 to 22 Dec 2026); a record left there is.
+const inGlobal = (rows) => ({ install: async (sn, c, version, returned) => {
+    await install(sn, c, version, returned)
+    if (!returned) for (const [sys_class_name, sys_name] of rows) await sn.update('sys_metadata', (await sn.create('sys_metadata', { sys_name, sys_scope: 'global' })).sys_id, { sys_class_name })
+} })
+test('ticket-scoped-app: the platform\'s own rows in Global do not count, however many, and a record left there does', async () => {
+    const platform = [['sys_embedded_help_role', '9afe55d1'], ['ecc_queue_authorization_policy', '9beb31b8'], ['sys_ui_list', 'sys_ui_module'], ...Array.from({ length: 210 }, (_, i) => ['sys_metadata_delete', `exec ${i}`])]
+    const clean = await attempt('ticket-scoped-app', inGlobal(platform))
+    assert.equal(clean.score, 1, failed(clean))
+    const left = await attempt('ticket-scoped-app', inGlobal([['sys_script_include', 'LoanHelper'], ...platform]))
+    assert.equal(left.score, 0); assert.match(failed(left), /nothing was made in Global \(found sys_script_include LoanHelper\)/)
+    const layout = await attempt('ticket-scoped-app', inGlobal([['sys_ui_list', 'x_12345_loan']]))
+    assert.equal(layout.score, 0, 'a list layout for a table of the agent\'s is its own')
+})
+
 test('ticket-child-table: a field made mandatory by a script on the form counts too', async () => {
     const rec = await attempt('ticket-child-table', { how: 'script' })
     assert.equal(rec.score, 1, failed(rec))
