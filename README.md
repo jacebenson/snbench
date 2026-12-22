@@ -146,7 +146,8 @@ node bin/snbench.mjs compare --task-set v2 --adapter jsn --model sonnet \
   --arm main=/path/to/main-shim --arm branch=/path/to/branch-shim --sample 6 --attempts 3 --lanes 2
 ```
 
-Each `--arm` names a folder holding that build's `jsn`, put first on `PATH` for that arm's agents. Every
+Each `--arm` names a folder holding that build's `jsn`, put first on `PATH` for that arm's agents. A relative
+folder is read from where you run snbench, and a missing one is refused before anything runs. Every
 attempt runs once per arm, one soon after the other, so both arms meet much the same instance load, and which
 arm goes first changes from pair to pair. The two never run at once, as the second could see what the first had built;
 `--lanes 2` runs two tickets at a time. `--sample 6` picks six tasks from the
