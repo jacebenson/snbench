@@ -8,7 +8,7 @@ import { createHash } from 'node:crypto'
 import { connect } from '../lib/sn.mjs'
 import { runTask, rand, dodgy, drain, scriptKept, blockedBy } from '../lib/run.mjs'
 import { scoreTicket, regrade } from '../lib/ticket-score.mjs'
-import { setupLanes, findLanes, takeLanes, pinLanes } from '../lib/lanes.mjs'
+import { setupLanes, findLanes, takeLanes, pinLanes, signedInAs } from '../lib/lanes.mjs'
 import { createWorkers, removeWorkers } from '../lib/workers.mjs'
 import { installTools } from '../lib/adapter-auth.mjs'
 import { DEFAULT_AGENT, agentEnv, guards, runAgent, stopAgents, stopping, throwIfStopping } from '../lib/agents.mjs'
@@ -271,7 +271,9 @@ async function run(opts) {
         const tag = `${task.id}${attempts > 1 ? ` #${n}` : ''}${label}`
         // Each arm keeps its own working folders, since both arms run the same task and attempt.
         const go = async () => {
-            const r = await runTask(sn, task, { track, root: arm.name ? join(root, arm.name) : root, attempt: n, agent: laneAgent(lane, arm), lane, variant: opts.seed ? variantOf(opts.seed, task.id, n) : undefined })
+            const agent = laneAgent(lane, arm)
+            if (agent) await signedInAs(adapter.lane_check, agent.env, lane)
+            const r = await runTask(sn, task, { track, root: arm.name ? join(root, arm.name) : root, attempt: n, agent, lane, variant: opts.seed ? variantOf(opts.seed, task.id, n) : undefined })
             if (arm.name) r.arm = arm.name // a first try the instance spoiled is kept in discarded, and pairs are judged on first tries
             return r
         }
@@ -418,7 +420,7 @@ async function clean(tag = 'snb', setName) {
 // or before an adapter listed a guard, can be reported. A marked-down pass is judged again by today's rule for keeping a
 // script's credit (scriptKept), and a v2 run stored under required-optional-v2 or v3 by today's grading (regrade), so an old run
 // scores as a new one would. An attempt another attempt's rule stopped is named as that. The result file is not changed.
-// A retry overwrites an attempt's transcript, so one whose length is not the attempt's is left as stored.
+// Until 22 Dec 2026 a retry overwrote the attempt's transcript, so one whose length is not the attempt's is left as stored.
 function recount(r) {
     const adapter = loadAdapter(r.adapter)
     const byId = new Map(taskSet(resultTaskSet(r)).tasks.map((t) => [t.id, t]))

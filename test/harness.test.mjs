@@ -1,7 +1,7 @@
 // Harness rules that keep instance interference from scoring as a tool failure.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { existsSync, mkdtempSync, readdirSync } from 'node:fs'
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { execFile, spawn } from 'node:child_process'
 import { createServer } from 'node:http'
 import { promisify } from 'node:util'
@@ -26,6 +26,27 @@ test('a 401 in a tool result counts as an instance error, and a count of 401 doe
         JSON.stringify({ type: 'result', num_turns: 3 }),
     ].join('\n')
     assert.equal(parseStream(out).instance_errors, 2)
+})
+
+test('a healthy answer\'s server header and a request body the platform could not read are not instance errors', () => {
+    const count = (text) => parseStream(JSON.stringify({ type: 'user', message: { content: [{ type: 'tool_result', content: text }] } })).instance_errors
+    assert.equal(count('HTTP/1.1 200 OK\nserver: snow_adc\ncontent-type: application/json'), 0)
+    assert.equal(count(JSON.stringify({ headers: { Server: 'snow_adc' }, status: 200 }, null, 2)), 0)
+    assert.equal(count('{"result":{"status_message":"Invalid Request Body"},"error":{"message":"HTTP 500 Internal Server Error","status_code":500}}'), 0)
+    assert.equal(count('HTTP/1.1 500 Internal Server Error\nserver: snow_adc'), 1, 'a real 500 counts, header or not')
+    assert.equal(count('Error: snow_adc returned an error page'), 1)
+    assert.equal(count('ERROR: The ServiceNow request timed out.'), 1)
+})
+
+test('an earlier try at an attempt keeps its folder, and the next starts in an empty one', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'snbench-'))
+    try {
+        const task = { id: 'again', async setup() {}, verify: (c) => { const stale = c.read('answer.txt'); c.file('answer.txt', stale ? 'stale' : `try ${++task.n}`); return [{ ok: !stale, what: 'the folder was empty' }] }, n: 0 }
+        for (let i = 0; i < 3; i++) assert.equal((await runTask({}, task, { track: 'nop', root })).pass, true)
+        assert.deepEqual(['again-1-discarded-1', 'again-1-discarded-2', 'again-1'].map((d) => readFileSync(join(root, d, 'answer.txt'), 'utf8')), ['try 1', 'try 2', 'try 3'])
+    } finally {
+        rmSync(root, { recursive: true, force: true })
+    }
 })
 
 test('two tasks that name the same lock take turns', async () => {

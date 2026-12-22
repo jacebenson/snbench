@@ -12,5 +12,6 @@
     ],
     "env": [],
     "lane_env": {},
-    "setup": "npm install -g @snutils/snu. Sign in to the instance as the same user as SNB_USER in the browser where the SN Utils extension runs, start the bridge with snu serve --detach, and check snu context shows the instance as active. For v2 snu reads no credentials from the environment, since its only session is the browser tab's: give its run --lane-user naming one lane user, such as --lane-user snb_lane6, so it holds that lane and no other run can take it, then in that tab impersonate that user and run /token, and check snu auth status names the instance. Its lane_env is empty for that reason."
+    "lane_check": "snu query sys_user \"sys_id=javascript:gs.getUserID()\" --fields user_name --json",
+    "setup": "npm install -g @snutils/snu. Sign in to the instance as the same user as SNB_USER in the browser where the SN Utils extension runs, start the bridge with snu serve --detach, and check snu context shows the instance as active. For v2 snu reads no credentials from the environment, since its only session is the browser tab's: give its run --lane-user naming one lane user, such as --lane-user snb_lane6, so it holds that lane and no other run can take it, then in that tab impersonate that user and run /token. Its lane_env is empty for that reason, and its lane_check asks the instance who the tab is before every attempt and stops the run when it is anyone else (snu auth status names only the instance)."
 }
