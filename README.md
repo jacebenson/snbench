@@ -392,7 +392,7 @@ re-checked what the tool's own search had returned. On `create-script-include`, 
 and `update-set-capture`, a pass whose scripts only read counts in full: the tool's own commands
 made the record, and the script only called it or read it back. A script reads when neither its
 command nor a file the agent wrote and named in it calls a GlideRecord write, `GlideUpdateSet` or
-a preference setter.
+a preference setter, or sends a write to a record API such as `/api/now/table`.
 Help and commands Claude Code refused do not count. The attempt keeps the command it ran in
 `script_run` and the reason in `marked_down`, its tokens and seconds count as usual, and the
 report gives a Marked down column and, per task, how many passes it marked down.
