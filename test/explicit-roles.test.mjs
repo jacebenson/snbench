@@ -58,6 +58,6 @@ for (const plugin of [false, true]) test(`signing in is not a grant, and a real 
     assert.deepEqual(await now(), [['sam admin', 'sam staff'], ['sam:admin', 'sam:staff'], ['admin', 'staff']])
 })
 
-test('granted: leaves out only the role the platform hands out', () => {
-    assert.deepEqual(granted([{ 'role.name': 'snc_internal' }, { 'role.name': 'itil' }, { 'role.name': 'snc_external' }]).map((r) => r['role.name']), ['itil', 'snc_external'])
+test('granted: leaves out only the roles the platform hands out', () => {
+    assert.deepEqual(granted([{ 'role.name': 'snc_internal' }, { 'role.name': 'snc_required_script_writer_permission' }, { 'role.name': 'itil' }, { 'role.name': 'snc_external' }]).map((r) => r['role.name']), ['itil', 'snc_external'])
 })
