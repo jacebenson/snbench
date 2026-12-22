@@ -476,6 +476,16 @@ test('a lane user deleting a record outside the ticket fails the collateral chec
             await lsn.del('sys_ui_policy', (await sn.create('sys_ui_policy', { short_description: `${c.tag} seeded` })).sys_id)
         }), { track: 'oracle', root, lane })
         assert.equal(own.score, 1, JSON.stringify(own.checks))
+        // The platform puts a new user in a group in its own name, and the row goes when the user does.
+        const member = (made) => Object.assign(mock.store.insert('sys_user_grmember', { user: 'a test user', group: 'Conditional Script Writer' }), { sys_created_by: 'system', sys_updated_by: 'system', ...made })
+        const before = member({ sys_created_on: '2026-01-01 00:00:00' })
+        const forget = () => mock.store.table('sys_audit_delete').clear() // attempts here share a second, so one would see the last one's deletes
+        forget()
+        const placed = await runTask(sn, probe((lsn) => lsn.del('sys_user_grmember', member().sys_id)), { track: 'oracle', root, lane })
+        assert.equal(placed.score, 1, JSON.stringify(placed.checks))
+        forget()
+        const removed = await runTask(sn, probe((lsn) => lsn.del('sys_user_grmember', before.sys_id)), { track: 'oracle', root, lane })
+        assert.match(removed.checks.at(-1).what, new RegExp(`sys_user_grmember ${before.sys_id} deleted`), 'a membership from before the attempt still counts')
         const rec = await runTask(sn, probe((lsn) => lsn.del('sys_ui_policy', bystander.sys_id)), { track: 'oracle', root, lane })
         assert.equal(rec.score, 0)
         assert.match(rec.checks.at(-1).what, new RegExp(`sys_ui_policy ${bystander.sys_id} deleted`))
