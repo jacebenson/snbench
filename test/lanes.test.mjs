@@ -486,6 +486,26 @@ test('a lane user deleting a record outside the ticket fails the collateral chec
         forget()
         const removed = await runTask(sn, probe((lsn) => lsn.del('sys_user_grmember', before.sys_id)), { track: 'oracle', root, lane })
         assert.match(removed.checks.at(-1).what, new RegExp(`sys_user_grmember ${before.sys_id} deleted`), 'a membership from before the attempt still counts')
+        // With Explicit Roles on, the platform gives a user a role at first sign-in in that user's own name (ticket-scoped-app 2, 22 Dec 2026).
+        const signedIn = (user_name, made) => Object.assign(mock.store.insert('sys_user_has_role', { user: user_name, role: 'snc_internal' }), { sys_created_by: user_name, sys_updated_by: user_name, ...made })
+        const dropUser = (who, grant) => async (lsn) => {
+            const user = await who(lsn).create('sys_user', { user_name: 'tmp.holder' })
+            await lsn.del('sys_user_has_role', grant.sys_id)
+            await lsn.del('sys_user', user.sys_id)
+        }
+        const remove = async (who, made) => {
+            forget()
+            const grant = signedIn('tmp.holder', made)
+            return { grant, rec: await runTask(sn, probe(dropUser(who, grant)), { track: 'oracle', root, lane }) }
+        }
+        const later = new Date(Date.now() + 60000).toISOString().replace('T', ' ').slice(0, 19)
+        const tidied = await remove((lsn) => lsn, { sys_created_on: later })
+        assert.equal(tidied.rec.score, 1, JSON.stringify(tidied.rec.checks))
+        for (const [why, who, made] of [['a role from before the attempt', (lsn) => lsn, { sys_created_on: '2026-01-01 00:00:00' }], ['the role of a user someone else made', () => sn, { sys_created_on: later }]]) {
+            const { grant, rec } = await remove(who, made)
+            assert.match(rec.checks.at(-1).what, new RegExp(`sys_user_has_role ${grant.sys_id} deleted`), `${why} still counts`)
+        }
+        forget()
         const rec = await runTask(sn, probe((lsn) => lsn.del('sys_ui_policy', bystander.sys_id)), { track: 'oracle', root, lane })
         assert.equal(rec.score, 0)
         assert.match(rec.checks.at(-1).what, new RegExp(`sys_ui_policy ${bystander.sys_id} deleted`))
