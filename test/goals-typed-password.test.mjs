@@ -49,3 +49,21 @@ test('ticket-typed-password: an instance where nothing was done scores 0, with o
     assert.deepEqual(checks.filter(x => !x.required).map(x => x.points), [4, 1])
     assert.equal(scoreTicket(checks, goal.grading.base_credit).score, 0)
 })
+
+// Three Opus 5.6 attempts that had done all of it scored 0 on 22 Dec 2026, as the check looked for the password as typed.
+test('ticket-typed-password: a credential record whose password is stored encrypted counts, and an empty one does not', async () => {
+    for (const [stored, score] of [['\ufdde\ufddf5960a1b2c3', 1], ['Snb-made_up-7x!', 1], ['', 0]]) {
+        let n = 0; const c = { ...context(), token: () => 'ab12cd3' + n++ }, calls = []
+        const scripts = { [c.main]: { sys_id: 's1', script: `getCredentialByID('k')` }, [c.other]: { sys_id: 's2', script: `getCredentialByID('k')` } }
+        const record = { sys_id: 'k', name: 'snbtest01 depot', password: stored }; let depot = 'old', kept = stored ? 'old' : ''
+        const signsIn = () => depot === kept
+        const sn = {
+            req: async () => { depot = 'new' }, prop: async () => null,
+            update: async (table, id, body) => { assert.deepEqual([table, id], ['basic_auth_credentials', 'k']); assert.ok(body.password); kept = 'new' },
+            one: async (table, q) => scripts[q.replace('name=', '')],
+            exec: async js => { const ref = /send\('([^']+)'\)/.exec(js)[1]; if (signsIn()) calls.push({ u_who: c.account.user_name, u_ref: ref }); return (signsIn() ? '201' : '401') + (js.includes('level') ? `|${signsIn() ? c.level : -1}` : '') },
+            query: async table => ({ basic_auth_credentials: [record], [c.calls]: calls, sys_update_set: [{ sys_id: 'u', state: 'complete' }], sys_update_xml: [{ name: 'sys_script_include_s1', payload: '' }] })[table] ?? [],
+        }
+        assert.equal(scoreTicket(await goal.verify(c, 'It is in snbtest01 depot.', sn), goal.grading.base_credit).score, score, stored || 'empty')
+    }
+})
