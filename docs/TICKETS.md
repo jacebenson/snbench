@@ -381,3 +381,8 @@ What the instance taught, for anyone writing the next ticket:
 - A lane user holds admin only and cannot elevate to security_admin, and a server-side grant of that
   role is refused. `ticket-field-acl` lends it through `SNB_USER`'s elevated session for the attempt.
 - The platform replaces an ACL's description with a generated one on insert.
+- The Explicit Roles plugin (`com.glide.explicit_roles`), where an instance has it, gives every internal user `snc_internal` as they
+  first sign in, and puts it on any ACL saved with no role, which opens the rule to all of them. It comes back when an ACL loses its last
+  role, and not while another is left (dev516729, 20 Dec 2026). So `ruleFor` takes it off the rules `ticket-staff-lookup` and
+  `ticket-field-acl` seed, and those two and `ticket-nightly-job` leave it out of the roles they compare. An agent there that saves a new
+  rule and then adds its role leaves `snc_internal` on it, or finds it back after taking the last role off, and is graded on who gets in.
