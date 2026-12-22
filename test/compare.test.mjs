@@ -1,16 +1,30 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, relative } from 'node:path'
 import { BANDS, parseArms, sample, mix, capsOf, variantOf, armOrder, armPath, signTest, compare } from '../lib/compare.mjs'
 import tickets, { parked } from '../tasks/v2/index.mjs'
 import { runTask } from '../lib/run.mjs'
 
 test('arms are name=folder, each with its own name', () => {
-    assert.deepEqual(parseArms(['main=/a', 'branch=/b/c']), [{ name: 'main', path: '/a' }, { name: 'branch', path: '/b/c' }])
+    assert.deepEqual(parseArms(['main=/', `branch=${tmpdir()}`]), [{ name: 'main', path: '/' }, { name: 'branch', path: tmpdir() }])
     assert.throws(() => parseArms(['main']), /name=folder/)
-    assert.throws(() => parseArms(['x=/a', 'x=/b']), /own name/)
+    assert.throws(() => parseArms(['x=/', `x=${tmpdir()}`]), /own name/)
+})
+
+// An agent works in its own folder, where a relative arm on PATH leads nowhere and the tool installed on the machine runs instead.
+test('an arm given as a relative folder is made absolute, and one that is not there is refused', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'snbench-arm-'))
+    try {
+        assert.deepEqual(parseArms([`branch=${relative(process.cwd(), dir)}`]), [{ name: 'branch', path: dir }])
+        assert.throws(() => parseArms([`branch=${join(dir, 'gone')}`]), /--arm branch: there is no folder at .*gone/)
+        assert.throws(() => parseArms(['branch=~/arms/branch']), /there is no folder at/)
+        writeFileSync(join(dir, 'jsn'), '')
+        assert.throws(() => parseArms([`branch=${join(dir, 'jsn')}`]), /there is no folder at/)
+    } finally {
+        rmSync(dir, { recursive: true, force: true })
+    }
 })
 
 test('a seed picks the same sample, in list order, and another seed usually another', () => {
