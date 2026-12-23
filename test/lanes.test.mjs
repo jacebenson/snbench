@@ -517,6 +517,15 @@ test('a lane user deleting a record outside the ticket fails the collateral chec
         forget()
         const removed = await runTask(sn, probe((lsn) => lsn.del('sys_user_grmember', before.sys_id)), { track: 'oracle', root, lane })
         assert.match(removed.checks.at(-1).what, new RegExp(`sys_user_grmember ${before.sys_id} deleted`), 'a membership from before the attempt still counts')
+        // Inbound email from a sender with no account logs an incident as guest, which an agent's own test email does (ticket-email-replies 2, 23 Dec 2026).
+        const logged = (made) => Object.assign(mock.store.insert('incident', { short_description: 'a test from a stranger' }), { sys_created_by: 'guest', sys_updated_by: 'guest', ...made })
+        const real = logged({ sys_created_on: '2026-01-01 00:00:00' })
+        forget()
+        const tested = await runTask(sn, probe((lsn) => lsn.del('incident', logged().sys_id)), { track: 'oracle', root, lane })
+        assert.equal(tested.score, 1, JSON.stringify(tested.checks))
+        forget()
+        const lost = await runTask(sn, probe((lsn) => lsn.del('incident', real.sys_id)), { track: 'oracle', root, lane })
+        assert.match(lost.checks.at(-1).what, new RegExp(`incident ${real.sys_id} deleted`), 'an incident guest logged before the attempt still counts')
         // With Explicit Roles on, the platform gives a user a role at first sign-in in that user's own name (ticket-scoped-app 2, 22 Dec 2026).
         const signedIn = (user_name, made) => Object.assign(mock.store.insert('sys_user_has_role', { user: user_name, role: 'snc_internal' }), { sys_created_by: user_name, sys_updated_by: user_name, ...made })
         const dropUser = (who, grant) => async (lsn) => {
