@@ -1,0 +1,19 @@
+#!/bin/sh
+# For v2 runs, put this folder first on PATH, ahead of the real nex. nex refuses now-sdk's CI credential variables and
+# signs in only from a stored alias, so lane_env points sn-credstore's file backend (which nex reads with
+# SN_CRED_STORE_ENABLE=1) at the lane's own folder, and on the first call in a lane this stores a basic alias named
+# snbench for the lane's user there. The aliases in your own keyring and credential store are never read or changed.
+# One agent works in a lane at a time, so the alias is its own.
+here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+PATH=$(printf %s "$PATH" | tr : '\n' | grep -vxF "$here" | paste -sd: -); export PATH
+if [ -n "$SN_CRED_STORE_PATH" ] && [ -n "$SNB_LANE_USER" ]; then
+    if [ ! -s "$SN_CRED_STORE_PATH" ]; then
+        real=$(command -v nex) && real=$(realpath "$real") || { echo "nex: not found on PATH" >&2; exit 1; }
+        credstore="$(dirname "$(dirname "$real")")/node_modules/@sonisoft/sn-credstore/bin/sn-credstore.js"
+        mkdir -p "$(dirname "$SN_CRED_STORE_PATH")" || exit 1
+        # A failed import leaves no file, so the next call tries again.
+        err=$( (umask 077; node -e 'const e = process.env; process.stdout.write(JSON.stringify({ snbench: { isDefault: true, alias: "snbench", creds: { instanceUrl: e.SNB_LANE_INSTANCE, host: e.SNB_LANE_INSTANCE, type: "basic", username: e.SNB_LANE_USER, password: e.SNB_LANE_PASSWORD } } }))' | node "$credstore" import --stdin 2>&1 >/dev/null) ) || { echo "nex: could not store an alias for $SNB_LANE_USER in this lane: $err" >&2; exit 1; }
+    fi
+    unset SNB_LANE_USER SNB_LANE_PASSWORD SNB_LANE_INSTANCE
+fi
+exec nex "$@"
