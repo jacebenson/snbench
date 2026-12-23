@@ -516,7 +516,8 @@ for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
 
 try {
     const [cmd, ...rest] = positionals
-    if (cmd === 'run') await run(values)
+    if (values.help) console.log(USAGE)
+    else if (cmd === 'run') await run(values)
     else if (cmd === 'compare') await run({ ...values, compare: true })
     else if (cmd === 'list') list(values)
     else if (cmd === 'find') await find(values)
