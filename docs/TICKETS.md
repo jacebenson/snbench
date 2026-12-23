@@ -159,6 +159,9 @@ On a personal developer instance each ticket's reference fix scores 1 and a nop 
 one that misses a required check (emptying the condition, switching the query rule off, filtering to the caller's own
 requests, stopping the feed at the missing building), 0.25 for one that misses only the unstated requirement.
 
+Other small sets can be kept in a private repository, checked out in `tasks/private/`, so that no agent or model can read
+their tickets. See [Locked runs and private sets](../README.md#locked-runs-and-private-sets).
+
 ## Run
 
 The usual harness credentials (`SNB_INSTANCE`, `SNB_USER`/`SNB_PASSWORD` or the OAuth and token
@@ -265,9 +268,12 @@ value in it, holds a record the harness seeded, the attempt's tag, the lane user
 or a record already found in scope (so a capture of an in-scope record is in scope). A real record
 the agent edits by mistake scores the attempt 0 and names the row. Deletions are judged the same way, from the copy of the
 row the platform keeps in `sys_audit_delete`; a record the agent made itself may go, and so may one the platform made during the attempt, such as the group
-it puts a new user in, or the role an instance with Explicit Roles gives the agent's own test user at first sign-in. An app the agent made is in scope with
+it puts a new user in, the role an instance with Explicit Roles gives the agent's own test user at first sign-in, or the incident inbound email logs as `guest` for a test sender with no account. An app the agent made is in scope with
 all that is in it, and so are a Script Include and an update set it made, whatever they are called: neither does anything
-until something uses it, and the first trial of the 50 tickets scored two working solutions 0 for them. A flow's inputs, outputs and
+until something uses it, and the first trial of the 50 tickets scored two working solutions 0 for them. A UI policy action the agent
+saved without its policy is in scope for the same reason, and so is the text indexer's working table (`np$task`), which the platform makes in the agent's name. The check goes over the rows again until nothing new comes into scope, since the
+record that explains a row can sit in a table read after it, such as the role behind a group's role link. Until 24 Dec 2026 it looked once, and
+`ticket-parking-permit` scored one stored v2.1 attempt 0 for its own catalog client script. A flow's inputs, outputs and
 variables are dictionary entries the platform writes as the agent, under a table named for the flow (`var__m_sys_hub_flow_input_<sys_id>`). Those of
 the attempt's own flows and their published copies are in scope on every ticket, and so are those of a flow the agent made and deleted, which outlive
 it. Those of a flow that stands and belongs to another attempt or to the platform are not. Until this was added the flow tickets allowed only for flows

@@ -46,8 +46,8 @@ snbench is written by jsn's two main contributors, and jsn is one of the tools i
 | sn | 53.3 / **41.8** / 41.8 | 78.3 / **50.7** / 55.5 | 95.0 / **65.6** / 77.0 | 91.7 / **61.9** / 73.5 |
 | nex | 58.3 / **38.4** / 46.8 | 71.7 / **52.3** / 54.4 | 90.0 / **61.6** / 72.0 | not run |
 | onlyflows | 45.0 / **35.9** / 35.9 | 53.3 / **39.7** / 39.7 | 65.0 / **52.0** / 52.0 | 70.0 / **55.0** / 55.0 |
-| snu | 56.7 / **39.6** / 44.5 | 65.0 / **45.1** / 53.0 | 90.0 / **46.7** / 73.8 | 88.3 / **50.1** / 72.2 |
-| now-sdk | 50.0 / **23.8** / 38.4 | 76.7 / **30.5** / 56.8 | 91.7 / **40.5** / 75.0 | 91.7 / **41.9** / 75.5 |
+| snu | 58.3 / **41.2** / 46.2 | 65.0 / **45.1** / 53.0 | 90.0 / **46.7** / 73.8 | 88.3 / **50.1** / 72.2 |
+| now-sdk | 50.0 / **23.8** / 38.4 | 76.7 / **30.5** / 56.8 | 93.3 / **40.9** / 76.0 | 91.7 / **41.9** / 75.5 |
 
 Each cell is solved / **score** / uncapped score, in percent.
 
@@ -59,7 +59,7 @@ Each cell is solved / **score** / uncapped score, in percent.
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1 | jsn | 70.0 [52, 87] | **55.5** [39, 71] | 55.5 [39, 71] | 21 | 0 | 91 | 0.02 |
 | 2 | sn | 53.3 [35, 72] | **41.8** [26, 58] | 41.8 [26, 58] | 16 | 0 | 106 | 0.04 |
-| 3 | snu | 56.7 [38, 75] | **39.6** [24, 55] | 44.5 [29, 61] | 13 | 4 | 107 | 0.03 |
+| 3 | snu | 58.3 [40, 77] | **41.2** [25, 57] | 46.2 [30, 63] | 14 | 4 | 107 | 0.03 |
 | 4 | nex | 58.3 [38, 77] | **38.4** [23, 54] | 46.8 [29, 65] | 11 | 7 | 140 | 0.03 |
 | 5 | onlyflows | 45.0 [25, 65] | **35.9** [19, 54] | 35.9 [19, 54] | 14 | 0 | 70 | 0.03 |
 | 6 | now-sdk | 50.0 [32, 68] | **23.8** [13, 37] | 38.4 [23, 55] | 6 | 16 | 134 | 0.04 |
@@ -84,7 +84,7 @@ Each cell is solved / **score** / uncapped score, in percent.
 | 3 | nex | 90.0 [77, 100] | **61.6** [48, 74] | 72.0 [58, 85] | 20 | 10 | 119 | 0.47 |
 | 4 | onlyflows | 65.0 [43, 83] | **52.0** [34, 70] | 52.0 [34, 70] | 21 | 0 | 74 | 0.51 |
 | 5 | snu | 90.0 [77, 100] | **46.7** [33, 62] | 73.8 [60, 87] | 14 | 28 | 78 | 0.43 |
-| 6 | now-sdk | 91.7 [78, 100] | **40.5** [28, 54] | 75.0 [62, 88] | 10 | 37 | 97 | 0.40 |
+| 6 | now-sdk | 93.3 [82, 100] | **40.9** [28, 55] | 76.0 [63, 88] | 10 | 38 | 97 | 0.40 |
 
 **Fable 5.2**
 
@@ -103,7 +103,7 @@ Each cell is solved / **score** / uncapped score, in percent.
 | jsn / Haiku 5.5 | 60 | 1 | 55.5 | 18.7 | 39.0k | 8.1k | 897.6k | 0.02 | 1.16 | 91 | 154 |
 | sn / Haiku 5.5 | 60 | 11 | 41.8 | 22.1 | 44.1k | 10.8k | 1.21M | 0.04 | 2.10 | 106 | 167 |
 | onlyflows / Haiku 5.5 | 60 | 4 | 35.9 | 24.5 | 52.8k | 10.8k | 875.0k | 0.03 | 2.03 | 70 | 129 |
-| snu / Haiku 5.5 | 60 | 0 | 39.6 | 24.6 | 49.6k | 11.4k | 1.21M | 0.03 | 1.74 | 107 | 167 |
+| snu / Haiku 5.5 | 60 | 0 | 41.2 | 24.6 | 49.6k | 11.4k | 1.21M | 0.03 | 1.74 | 107 | 167 |
 | now-sdk / Haiku 5.5 | 60 | 1 | 23.8 | 21.6 | 53.0k | 14.9k | 1.14M | 0.04 | 2.51 | 134 | 200 |
 | nex / Haiku 5.5 | 60 | 3 | 38.4 | 26.0 | 50.6k | 11.5k | 1.26M | 0.03 | 1.86 | 140 | 202 |
 | jsn / Sonnet 5.5 | 60 | 0 | 71.6 | 14.6 | 21.2k | 2.9k | 563.8k | 0.16 | 9.67 | 66 | 132 |
@@ -116,7 +116,7 @@ Each cell is solved / **score** / uncapped score, in percent.
 | sn / Opus 5.5 | 60 | 1 | 65.6 | 17.4 | 26.2k | 4.7k | 702.8k | 0.41 | 24.37 | 82 | 150 |
 | onlyflows / Opus 5.5 | 60 | 0 | 52.0 | 19.5 | 36.3k | 6.2k | 740.0k | 0.51 | 30.83 | 74 | 137 |
 | snu / Opus 5.5 | 60 | 0 | 46.7 | 16.2 | 28.4k | 5.8k | 676.2k | 0.43 | 25.93 | 78 | 146 |
-| now-sdk / Opus 5.5 | 60 | 0 | 40.5 | 14.2 | 26.5k | 6.4k | 526.4k | 0.40 | 23.99 | 97 | 166 |
+| now-sdk / Opus 5.5 | 60 | 0 | 40.9 | 14.2 | 26.5k | 6.4k | 526.4k | 0.40 | 23.99 | 97 | 166 |
 | nex / Opus 5.5 | 60 | 1 | 61.6 | 20.3 | 29.9k | 5.6k | 829.5k | 0.47 | 28.35 | 119 | 188 |
 | jsn / Fable 5.2 | 60 | 1 | 76.5 | 17.6 | 30.7k | 4.8k | 591.9k | 0.73 | 43.63 | 102 | 174 |
 | sn / Fable 5.2 | 60 | 4 | 61.9 | 19.1 | 33.3k | 5.9k | 687.3k | 0.82 | 48.96 | 103 | 174 |
@@ -219,7 +219,7 @@ Each row is summed over that run's 60 attempts, and the last row of each table o
 | sn / Opus 5.5 | 5.5 | 13,064 | 1.4 | 15 | 10 | 6 | 1 | 32 | 12 | 0 | 0 |
 | onlyflows / Opus 5.5 | 1.8 | 7 | 1.1 | 7 | 1 | 1 | 0 | 0 | 0 | 3 | 0 |
 | snu / Opus 5.5 | 2.7 | 12,911 | 1.2 | 0 | 0 | 0 | 0 | 46 | 28 | 0 | 0 |
-| now-sdk / Opus 5.5 | 2.4 | 11,524 | 2.0 | 0 | 0 | 0 | 0 | 57 | 37 | 0 | 2 |
+| now-sdk / Opus 5.5 | 2.4 | 11,524 | 2.0 | 0 | 0 | 0 | 0 | 57 | 38 | 0 | 2 |
 | nex / Opus 5.5 | 5.8 | 20,415 | 2.0 | 0 | 1 | 1 | 0 | 26 | 10 | 0 | 0 |
 | jsn / Fable 5.2 | 4.8 | 20,124 | 1.7 | 40 | 39 | 26 | 6 | 5 | 3 | 0 | 0 |
 | sn / Fable 5.2 | 5.5 | 19,751 | 1.4 | 25 | 16 | 8 | 0 | 26 | 13 | 0 | 0 |
@@ -278,7 +278,7 @@ Each cell is the ticket's mean credit over three attempts, as a percentage.
 | release-night | 89 | 33 | 0 | 0 | 0 | 22 |
 | resolution-safeguard | 50 | 27 | 27 | 50 | 27 | 50 |
 | scan-fix | 67 | 26 | 42 | 0 | 67 | 25 |
-| scoped-app-fix | 67 | 67 | 0 | 100 | 67 | 100 |
+| scoped-app-fix | 67 | 67 | 0 | 100 | 100 | 100 |
 | scripted-rest | 100 | 67 | 25 | 100 | 17 | 8 |
 | ship-reviewed-fix | 79 | 0 | 86 | 0 | 0 | 8 |
 | ui-policy | 100 | 86 | 100 | 100 | 100 | 57 |
@@ -320,7 +320,7 @@ Each cell is the ticket's mean credit over three attempts, as a percentage.
 | group-email | 100 | 100 | 100 | 100 | 50 | 25 |
 | import-damage | 79 | 79 | 79 | 79 | 79 | 25 |
 | import-duplicates | 100 | 25 | 50 | 86 | 25 | 25 |
-| key-loans | 57 | 36 | 25 | 19 | 17 | 8 |
+| key-loans | 57 | 36 | 25 | 19 | 17 | 17 |
 | misrouted | 100 | 100 | 50 | 100 | 25 | 25 |
 | missing-sla | 75 | 65 | 55 | 65 | 45 | 25 |
 | parking-permit | 100 | 100 | 100 | 0 | 100 | 94 |
@@ -404,6 +404,11 @@ On each of them some attempts met every required check and none met every option
 - One jsn attempt, `field-acl` on Sonnet, attempt 3, scored 0 because a business rule another attempt had left live refused the
   harness's own check. It is not the tool's doing, and it stays in the tables as a 0 until it is run again. Tickets
   that put rules on incident now take turns, and an attempt refused this way is run again by itself.
+- Two attempts corrected on 24 Dec 2026, as the check that nothing outside the ticket changed had failed them for records that were the agent's own
+  or the platform's. SN Utils' first `scoped-app-fix` on Haiku made its own update set; it goes from 0 to 1, and SN Utils on Haiku from 39.6 to
+  41.2. now-sdk's first `key-loans` on Opus was failed for a table row the platform's text indexer makes; it goes from 0 to 0.25, and now-sdk on
+  Opus from 40.5 to 40.9. No tool changes place. Four `release-night` zeros from the same check stand, two on nex with Opus and one each on
+  now-sdk with Sonnet and Haiku: those agents did change records other attempts had left. The two carry `regraded`.
 
 ### What these runs did not control
 

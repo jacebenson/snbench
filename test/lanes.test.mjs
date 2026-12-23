@@ -517,6 +517,15 @@ test('a lane user deleting a record outside the ticket fails the collateral chec
         forget()
         const removed = await runTask(sn, probe((lsn) => lsn.del('sys_user_grmember', before.sys_id)), { track: 'oracle', root, lane })
         assert.match(removed.checks.at(-1).what, new RegExp(`sys_user_grmember ${before.sys_id} deleted`), 'a membership from before the attempt still counts')
+        // Inbound email from a sender with no account logs an incident as guest, which an agent's own test email does (ticket-email-replies 2, 23 Dec 2026).
+        const logged = (made) => Object.assign(mock.store.insert('incident', { short_description: 'a test from a stranger' }), { sys_created_by: 'guest', sys_updated_by: 'guest', ...made })
+        const real = logged({ sys_created_on: '2026-01-01 00:00:00' })
+        forget()
+        const tested = await runTask(sn, probe((lsn) => lsn.del('incident', logged().sys_id)), { track: 'oracle', root, lane })
+        assert.equal(tested.score, 1, JSON.stringify(tested.checks))
+        forget()
+        const lost = await runTask(sn, probe((lsn) => lsn.del('incident', real.sys_id)), { track: 'oracle', root, lane })
+        assert.match(lost.checks.at(-1).what, new RegExp(`incident ${real.sys_id} deleted`), 'an incident guest logged before the attempt still counts')
         // With Explicit Roles on, the platform gives a user a role at first sign-in in that user's own name (ticket-scoped-app 2, 22 Dec 2026).
         const signedIn = (user_name, made) => Object.assign(mock.store.insert('sys_user_has_role', { user: user_name, role: 'snc_internal' }), { sys_created_by: user_name, sys_updated_by: user_name, ...made })
         const dropUser = (who, grant) => async (lsn) => {
@@ -540,6 +549,59 @@ test('a lane user deleting a record outside the ticket fails the collateral chec
         const rec = await runTask(sn, probe((lsn) => lsn.del('sys_ui_policy', bystander.sys_id)), { track: 'oracle', root, lane })
         assert.equal(rec.score, 0)
         assert.match(rec.checks.at(-1).what, new RegExp(`sys_ui_policy ${bystander.sys_id} deleted`))
+    } finally {
+        mock.close()
+        rmSync(root, { recursive: true, force: true })
+    }
+})
+
+test('a record is in scope whatever order the tables are read in, and neither a UI policy action with no policy nor the text indexer\'s table counts', async () => {
+    const mock = await startMock({ port: 0 })
+    const root = mkdtempSync(join(tmpdir(), 'snbench-lane-'))
+    try {
+        const sn = admin(mock.url)
+        await sn.create('sys_user_role', { name: 'admin' })
+        await setupLanes(sn, env(mock.url), 1)
+        const [lane] = await findLanes(sn, env(mock.url))
+        const group = (await sn.create('sys_user_group', { name: 'Someone else\'s group' })).sys_id
+        const link = async (lsn, name) => (await lsn.create('sys_group_has_role', { group, role: (await lsn.create('sys_user_role', { name })).sys_id })).sys_id
+        const policy = (await sn.create('sys_ui_policy', { short_description: 'someone else\'s policy' })).sys_id
+        // Attempts here share a second, so one would see the last one's rows as its own.
+        const forget = () => { for (const t of ['sys_group_has_role', 'sys_script_client', 'catalog_script_client', 'sys_ui_policy_action', 'catalog_ui_policy_action']) mock.store.table(t).clear() }
+        const ways = {
+            // sys_group_has_role is read before the role that puts it in scope.
+            'a group given the ticket\'s role': async (lsn, c) => { await link(lsn, `${c.tag}_keys`) },
+            // A catalog client script is a client script too, and that table is read first, without the item.
+            'a client script on the ticket\'s item': async (lsn, c) => {
+                const { sys_id } = await lsn.create('catalog_script_client', { name: 'Set the bay', cat_item: `${c.tag} item` })
+                await lsn.create('sys_script_client', { sys_id, name: 'Set the bay' })
+            },
+            'an action saved without its policy': async (lsn) => {
+                for (const t of ['sys_ui_policy_action', 'catalog_ui_policy_action']) await lsn.create(t, { field: 'u_bay', ui_policy: '' })
+            },
+            'the text indexer\'s own table': async (lsn) => { await lsn.create('sys_db_object', { name: 'np$task', label: 'np$task' }) },
+        }
+        for (const [what, change] of Object.entries(ways)) {
+            forget()
+            const rec = await runTask(sn, probe(change), { track: 'oracle', root, lane })
+            assert.equal(rec.score, 1, `${what}: ${rec.checks.at(-1)?.what} ${rec.error || ''}`)
+        }
+        const strangers = {
+            'a group given another role': async (lsn, c) => { await link(lsn, `${c.tag}_keys`); return link(lsn, 'other_keys') },
+            'an action on someone else\'s policy': async (lsn) => (await lsn.create('sys_ui_policy_action', { field: 'u_bay', ui_policy: policy })).sys_id,
+            'a table with a name of its own': async (lsn) => (await lsn.create('sys_db_object', { name: 'u_np$task', label: 'Task' })).sys_id,
+        }
+        for (const [what, change] of Object.entries(strangers)) {
+            forget()
+            let id
+            const rec = await runTask(sn, probe(async (lsn, c) => { id = await change(lsn, c) }), { track: 'oracle', root, lane })
+            assert.equal(rec.score, 0, what)
+            assert.ok(rec.checks.at(-1).what.includes(id), `${what}: ${rec.checks.at(-1).what}`)
+        }
+        forget()
+        const theirs = await sn.create('sys_ui_policy_action', { field: 'u_site', ui_policy: '' })
+        const rec = await runTask(sn, probe((lsn) => lsn.update('sys_ui_policy_action', theirs.sys_id, { field: 'u_bay' })), { track: 'oracle', root, lane })
+        assert.ok(rec.checks.at(-1).what.includes(theirs.sys_id), 'an unattached action someone else made still counts')
     } finally {
         mock.close()
         rmSync(root, { recursive: true, force: true })
