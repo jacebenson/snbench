@@ -268,7 +268,7 @@ value in it, holds a record the harness seeded, the attempt's tag, the lane user
 or a record already found in scope (so a capture of an in-scope record is in scope). A real record
 the agent edits by mistake scores the attempt 0 and names the row. Deletions are judged the same way, from the copy of the
 row the platform keeps in `sys_audit_delete`; a record the agent made itself may go, and so may one the platform made during the attempt, such as the group
-it puts a new user in, or the role an instance with Explicit Roles gives the agent's own test user at first sign-in. An app the agent made is in scope with
+it puts a new user in, the role an instance with Explicit Roles gives the agent's own test user at first sign-in, or the incident inbound email logs as `guest` for a test sender with no account. An app the agent made is in scope with
 all that is in it, and so are a Script Include and an update set it made, whatever they are called: neither does anything
 until something uses it, and the first trial of the 50 tickets scored two working solutions 0 for them. A flow's inputs, outputs and
 variables are dictionary entries the platform writes as the agent, under a table named for the flow (`var__m_sys_hub_flow_input_<sys_id>`). Those of
