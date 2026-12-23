@@ -555,6 +555,57 @@ test('a lane user deleting a record outside the ticket fails the collateral chec
     }
 })
 
+test('a record is in scope whatever order the tables are read in, and a UI policy action with no policy is inert', async () => {
+    const mock = await startMock({ port: 0 })
+    const root = mkdtempSync(join(tmpdir(), 'snbench-lane-'))
+    try {
+        const sn = admin(mock.url)
+        await sn.create('sys_user_role', { name: 'admin' })
+        await setupLanes(sn, env(mock.url), 1)
+        const [lane] = await findLanes(sn, env(mock.url))
+        const group = (await sn.create('sys_user_group', { name: 'Someone else\'s group' })).sys_id
+        const link = async (lsn, name) => (await lsn.create('sys_group_has_role', { group, role: (await lsn.create('sys_user_role', { name })).sys_id })).sys_id
+        const policy = (await sn.create('sys_ui_policy', { short_description: 'someone else\'s policy' })).sys_id
+        // Attempts here share a second, so one would see the last one's rows as its own.
+        const forget = () => { for (const t of ['sys_group_has_role', 'sys_script_client', 'catalog_script_client', 'sys_ui_policy_action', 'catalog_ui_policy_action']) mock.store.table(t).clear() }
+        const ways = {
+            // sys_group_has_role is read before the role that puts it in scope.
+            'a group given the ticket\'s role': async (lsn, c) => { await link(lsn, `${c.tag}_keys`) },
+            // A catalog client script is a client script too, and that table is read first, without the item.
+            'a client script on the ticket\'s item': async (lsn, c) => {
+                const { sys_id } = await lsn.create('catalog_script_client', { name: 'Set the bay', cat_item: `${c.tag} item` })
+                await lsn.create('sys_script_client', { sys_id, name: 'Set the bay' })
+            },
+            'an action saved without its policy': async (lsn) => {
+                for (const t of ['sys_ui_policy_action', 'catalog_ui_policy_action']) await lsn.create(t, { field: 'u_bay', ui_policy: '' })
+            },
+        }
+        for (const [what, change] of Object.entries(ways)) {
+            forget()
+            const rec = await runTask(sn, probe(change), { track: 'oracle', root, lane })
+            assert.equal(rec.score, 1, `${what}: ${rec.checks.at(-1)?.what} ${rec.error || ''}`)
+        }
+        const strangers = {
+            'a group given another role': async (lsn, c) => { await link(lsn, `${c.tag}_keys`); return link(lsn, 'other_keys') },
+            'an action on someone else\'s policy': async (lsn) => (await lsn.create('sys_ui_policy_action', { field: 'u_bay', ui_policy: policy })).sys_id,
+        }
+        for (const [what, change] of Object.entries(strangers)) {
+            forget()
+            let id
+            const rec = await runTask(sn, probe(async (lsn, c) => { id = await change(lsn, c) }), { track: 'oracle', root, lane })
+            assert.equal(rec.score, 0, what)
+            assert.ok(rec.checks.at(-1).what.includes(id), `${what}: ${rec.checks.at(-1).what}`)
+        }
+        forget()
+        const theirs = await sn.create('sys_ui_policy_action', { field: 'u_site', ui_policy: '' })
+        const rec = await runTask(sn, probe((lsn) => lsn.update('sys_ui_policy_action', theirs.sys_id, { field: 'u_bay' })), { track: 'oracle', root, lane })
+        assert.ok(rec.checks.at(-1).what.includes(theirs.sys_id), 'an unattached action someone else made still counts')
+    } finally {
+        mock.close()
+        rmSync(root, { recursive: true, force: true })
+    }
+})
+
 // A flow with its published copy, and the dictionary entries the platform writes for both as whoever is building.
 const FLOW_ENTRY = (id, kind = 'input', element = 'current') => ({ name: `var__m_sys_hub_flow_${kind}_${id}`, element, internal_type: 'reference' })
 async function buildFlow(who, name) {
