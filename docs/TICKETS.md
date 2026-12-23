@@ -28,7 +28,7 @@ has graded it, and a test fails when a ticket's `difficulty` and the results in 
 | Medium | `scan-fix` 71%, `app-from-source` 71%, `import-duplicates` 75%, `group-email` 77%, `catalog-task-leak` 88% |
 | Easy | `resolution-safeguard`, `recursive-br-loop`, `scoped-app-fix` and `missing-sla` 91%, `scripted-rest` 94%, `misrouted` and `flow-health` 96%, `import-damage` 99%, `ui-policy` 100% |
 
-The thirty new ones have not been run by an agent yet, so theirs are estimates. Hard: `scoped-app`, `child-table`, `child-audit`, `app-to-app`, `flow-access`, `flow-build`, `flow-errors`, `flow-mail`, `feed-overwrites`, `set-clash`, `server-impact`, `old-values`, `two-forms`, `portal-page`, `email-replies`, `import-dates` and `clean-up-rule`.
+The labels of the thirty new ones are still their author's estimates; [RESULTS-V2-1.md](RESULTS-V2-1.md) has their first scores. Hard: `scoped-app`, `child-table`, `child-audit`, `app-to-app`, `flow-access`, `flow-build`, `flow-errors`, `flow-mail`, `feed-overwrites`, `set-clash`, `server-impact`, `old-values`, `two-forms`, `portal-page`, `email-replies`, `import-dates` and `clean-up-rule`.
 Medium: `update-set`, `wrong-class`, `table-access`, `widget-leak`, `widget-options`, `duplicate-machines`, `return-date`, `loan-picker`, `staff-lookup`, `request-files`, `nightly-job`, `typed-password` and `busy-system`.
 
 ## Tickets
