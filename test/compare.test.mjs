@@ -52,9 +52,9 @@ test('any sample is an even mix of hard, medium and easy, and holds the always-r
     const { default: v2 } = await import('../tasks/v2/index.mjs')
     const bands = (list) => BANDS.map((b) => list.filter((t) => t.difficulty === b).length)
     assert.ok(v2.every((t) => BANDS.includes(t.difficulty)), 'every ticket says how hard it is')
-    // Even while every band still has a ticket to give, whatever the seed.
+    // Even while every band still has a ticket to give, whatever the seed. The two always-run tickets are both hard, so it takes four to even out.
     const least = Math.min(...bands(v2))
-    for (const seed of [undefined, 'a', 'b', 'c']) for (let k = 1; k <= least * 3; k++) {
+    for (const seed of [undefined, 'a', 'b', 'c']) for (let k = 4; k <= least * 3; k++) {
         const n = bands(sample(v2, k, seed)); assert.ok(Math.max(...n) - Math.min(...n) <= 1, `${k} with seed ${seed}: ${n}`)
     }
     assert.equal(mix(sample(v2, 10)), '4 hard, 3 medium, 3 easy'); assert.equal(mix([{ id: 'a' }]), '')
@@ -68,8 +68,9 @@ test('any sample is an even mix of hard, medium and easy, and holds the always-r
 
 test('a ticket is as hard as the published runs found it', async () => {
     const { default: v2 } = await import('../tasks/v2/index.mjs')
-    const dir = new URL('../docs/data/v2/', import.meta.url), tries = new Map()
+    const dir = new URL('../docs/data/v2.1/', import.meta.url), tries = new Map()
     for (const f of readdirSync(dir).filter((x) => x.endsWith('.json'))) for (const a of JSON.parse(readFileSync(new URL(f, dir), 'utf8')).attempts) tries.set(a.task, [...(tries.get(a.task) || []), a.score > 0 ? 1 : 0])
+    assert.ok(tries.size >= 50, `${tries.size} tickets have published results`)
     for (const t of v2.filter((x) => tries.has(x.id))) {
         const v = tries.get(t.id), rate = v.reduce((x, y) => x + y, 0) / v.length
         assert.equal(t.difficulty, rate >= 0.9 ? 'easy' : rate >= 2 / 3 ? 'medium' : 'hard', `${t.id} was solved ${(rate * 100).toFixed(0)}% of the time`)

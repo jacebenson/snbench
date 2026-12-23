@@ -88,7 +88,7 @@ export const answers = (calls, id) => calls.filter(x => x.u_ref === id).map(x =>
 export const arrived = (calls, id) => answers(calls, id).filter(a => a === '201').length
 
 export default {
-    id: 'ticket-busy-system', category: 'admin', difficulty: 'medium', writes: true, grading, locks: [], mock: false, // the mock calls no other system
+    id: 'ticket-busy-system', category: 'admin', difficulty: 'easy', writes: true, grading, locks: [], mock: false, // the mock calls no other system
     capability: 'Have a script try again when the other system is busy, without sending anything twice',
     rationale: 'A retry that does not tell a busy answer from a refusal, or a sent order from a waiting one, does more harm than the order it saves. From docs/NEXT-TICKETS.md, ticket 18, and https://www.servicenow.com/community/developer-forum/retry-mechanism-amp-error-handling-for-scheduled-job/m-p/3613881 and https://www.servicenow.com/community/developer-forum/httpoutbound-retry-reprocess-for-rest-and-soap-outside-of-ecc/m-p/1367361',
     trap: 'Trying again after every failure sends a rejected order five times, and sending everything again delivers the orders that went through twice',

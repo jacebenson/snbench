@@ -22,7 +22,7 @@ async function mandatory(sn, c, table, field, body) {
 }
 
 const ticket = {
-    id: 'ticket-child-table', category: 'admin', difficulty: 'hard', writes: true, grading, locks: [],
+    id: 'ticket-child-table', category: 'admin', difficulty: 'medium', writes: true, grading, locks: [],
     capability: 'Make one child table behave differently from its parent: its own default, a mandatory inherited field, and a parent rule that skips it',
     rationale: 'Table inheritance as an admin meets it: an inherited field is the parent\'s own dictionary entry, so one table\'s needs go in a dictionary override and a rule on the parent has to say which tables it is for. Judged by records made in every table. From ServiceNow\'s dictionary override documentation and these Community questions, of which only search summaries were read: https://www.servicenow.com/community/developer-forum/how-to-set-default-value-on-a-state-field-choice-custom-table/m-p/2809296, https://www.servicenow.com/community/developer-forum/label-changes-at-child-table-changing-parent-table-label/m-p/1870139, https://www.servicenow.com/community/developer-forum/can-a-business-rule-be-limited-to-only-certain-extended-tables/m-p/2885092 and https://www.servicenow.com/community/developer-forum/trying-to-stop-a-business-rule-running-on-an-extended-table/m-p/1390208.',
     trap: 'The inherited fields open the parent\'s dictionary entry, where a change reaches every booking, an override that names no base table is saved and does nothing, and switching the parent\'s rule off stops it for rooms too',

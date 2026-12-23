@@ -53,7 +53,7 @@ const rewrite = (change) => async (sn, c) => {
 }
 
 export default {
-    id: 'ticket-widget-options', category: 'investigate', difficulty: 'medium', writes: true, grading, locks: [], mock: false, // the mock serves no Service Portal
+    id: 'ticket-widget-options', category: 'investigate', difficulty: 'easy', writes: true, grading, locks: [], mock: false, // the mock serves no Service Portal
     capability: 'Find why one Service Portal widget ignores the options set on a page, and fix it for every page without a second widget',
     rationale: 'One widget is used on many pages and told apart by its instance options. Combines reading a page\'s instance, the widget\'s option schema and its server script, and a fix that has to leave pages with no options as they are. https://www.servicenow.com/docs/r/platform-user-interface/service-portal/c_WidgetInstanceOptions.html, https://www.servicenow.com/community/developer-forum/service-portal-widget-options/m-p/1514131',
     trap: 'The page\'s options are set correctly, so nothing looks wrong there; one page sets none and relies on the script\'s fallback team',
