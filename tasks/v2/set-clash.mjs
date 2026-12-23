@@ -74,7 +74,7 @@ async function settle(sn, c, { bringIn = true, skip = p => p['remote_update.name
 }
 
 export default {
-    id: 'ticket-set-clash', category: 'ship', difficulty: 'hard', writes: true, grading, locks: [], mock: false, // previews and commits need a real instance
+    id: 'ticket-set-clash', category: 'ship', difficulty: 'medium', writes: true, grading, locks: [], mock: false, // previews and commits need a real instance
     capability: 'Commit a retrieved update set whose preview reports a newer local change and a missing record, losing neither side\'s work',
     rationale: 'Composes previewing and committing a retrieved update set with reading two versions of a script and bringing in a record from another loaded set. From ServiceNow Community questions on "Found a local update that is newer than this one" (https://www.servicenow.com/community/itsm-forum/found-a-local-update-that-is-newer-than-this-one/m-p/866908) and on what to do with each kind of preview problem (https://www.servicenow.com/community/itsm-forum/update-set-preview-problems/td-p/3148620/page/3).',
     trap: 'One answer for every problem is wrong: accepting them all writes the older script over the fix made here and brings in a notification whose template is missing, and skipping them all leaves the notification out',

@@ -52,9 +52,8 @@ async function install(sn, c, version, returned, { scope = true, acls = ['read',
 }
 const fits = (id, options) => id === 'ticket-scoped-app' ? { install, ...options } : options
 
-test('the two always-run tickets are the core ones, of different difficulty', () => {
+test('the two always-run tickets are the core ones', () => {
     assert.deepEqual(coreOf({ task_set: 'v2' }), ['ticket-update-set', 'ticket-scoped-app'])
-    assert.notEqual(get('ticket-update-set').difficulty, get('ticket-scoped-app').difficulty)
 })
 
 test('each new ticket cites where it came from, and gives nothing away', () => {

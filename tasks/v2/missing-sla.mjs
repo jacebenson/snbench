@@ -27,7 +27,7 @@ async function background(sn,script) {
 }
 
 export default {
-    id:'ticket-missing-sla', category:'investigate', difficulty:'easy', writes:true, grading, locks:[], mock:false, // the mock has no SLA engine, audit user or update versions
+    id:'ticket-missing-sla', category:'investigate', difficulty:'medium', writes:true, grading, locks:[], mock:false, // the mock has no SLA engine, audit user or update versions
     capability:'Find the change that stopped an SLA attaching, say who made it and when, and put the earlier condition back',
     rationale:'Combines reading an SLA definition\'s start condition against incidents, its audit and version history, and a revert, proved by probe incidents the SLA engine judges.',
     trap:'A near-named SLA definition was also edited recently, by someone else; a looser condition attaches the SLA to incidents it never covered',

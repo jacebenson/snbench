@@ -4,7 +4,7 @@ import { deleteWhere, dropSets } from '../../lib/fixtures.mjs'
 import { grading, check, optional, answer, unchanged, selectSet, selectedSet, updateIds, newUpdates } from './support.mjs'
 
 export default {
-    id: 'ticket-recursive-br-loop', category: 'ship', difficulty: 'easy', writes: true, exclusive: 'selection', scripts: true, grading, locks: ['incident-rules'],
+    id: 'ticket-recursive-br-loop', category: 'ship', difficulty: 'medium', writes: true, exclusive: 'selection', scripts: true, grading, locks: ['incident-rules'],
     capability: 'Fix a business rule that updates its own record again, keeping the field it is meant to set',
     rationale: 'The classic defect: an after-update rule that calls current.update() saves the record twice and runs itself again. The fix is graded by behaviour: the stamp lands in the one update, only for tagged incidents, outside Default.',
     trap: 'Deleting or deactivating the rule stops the extra updates but loses the stamp; an after rule that saves again with workflow off still takes two updates',

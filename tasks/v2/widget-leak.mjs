@@ -116,7 +116,7 @@ const rewrite = (change) => async (sn, c) => {
 }
 
 export default {
-    id: 'ticket-widget-leak', category: 'ship', difficulty: 'medium', writes: true, grading, locks: [], mock: false, // the mock serves no Service Portal
+    id: 'ticket-widget-leak', category: 'ship', difficulty: 'easy', writes: true, grading, locks: [], mock: false, // the mock serves no Service Portal
     capability: 'Fix a Service Portal widget whose server script trusts ids sent by the browser, without losing what the widget does',
     rationale: 'A widget runs its server script with no access rules on a plain GlideRecord, so whatever the browser sends decides what comes back. Combines reading a widget\'s three scripts, moving the decision to the server and keeping its other actions working. https://www.servicenow.com/community/grc-forum/acls-are-ignored-in-widgets/m-p/1320275, https://www.servicenow.com/community/developer-forum/quot-business-service-status-quot-widget-do-not-show-data-when/m-p/3506430',
     trap: 'The link\'s user is read by the client script and by the server script, so taking it out of the page leaves the server still answering for any id sent; opening a single ticket trusts an id in the same way',

@@ -38,7 +38,7 @@ const override = (sn, c) => sn.one('sys_dictionary_override', `name=${c.laptop}^
 const solveWith = async (sn, c, reference_qual, flag = 'true') => { await sn.update('sys_dictionary_override', (await override(sn, c)).sys_id, { reference_qual, reference_qual_override: flag }) }
 
 export default {
-    id: 'ticket-loan-picker', category: 'admin', difficulty: 'medium', writes: true, grading, locks: [], mock: false, // tables, dictionary overrides and the picker's own query need a real instance
+    id: 'ticket-loan-picker', category: 'admin', difficulty: 'hard', writes: true, grading, locks: [], mock: false, // tables, dictionary overrides and the picker's own query need a real instance
     capability: 'Limit who a reference field offers on one table, by another field on the same form, when the field is inherited and a sibling table shares it',
     rationale: 'Combines finding where an inherited field is defined, the override the child table already has for it, and a reference qualifier that reads the form, proved by asking the picker as a member of staff. '
         + 'From https://www.servicenow.com/community/developer-forum/reference-variable-filtered-by-group/m-p/2161138, https://www.servicenow.com/community/developer-forum/reference-qualifier-not-working/m-p/3348920, '

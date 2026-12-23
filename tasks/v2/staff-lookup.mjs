@@ -60,7 +60,7 @@ const readsAsCaller = async (sn, c) => {
 const reply = (c) => JSON.stringify({ cause: `The execute ACL on the client-callable script include ${c.Tag}RequestLookup asked for admin`, fix: `Added ${c.tag}_staff to that ACL, and had the script read requests as the person asking` })
 
 export default {
-    id: 'ticket-staff-lookup', category: 'admin', difficulty: 'medium', writes: true, grading, locks: [], mock: false, // the mock has no script includes, access rules or signed-in pages
+    id: 'ticket-staff-lookup', category: 'admin', difficulty: 'hard', writes: true, grading, locks: [], mock: false, // the mock has no script includes, access rules or signed-in pages
     capability: 'Trace a form that fills in for admins only to the execute rule of its client-callable script include, and open it to one role without opening what it reads',
     rationale: 'Combines following a form\'s client script to the server script it calls, changing an execute ACL in a session elevated to security_admin, and reading with the caller\'s own access, judged by making the same call as staff, an outsider, an admin and a guest. From https://www.servicenow.com/community/developer-forum/client-script-calling-scoped-script-include-via-glideajax-works/m-p/3550783 and https://www.servicenow.com/community/developer-forum/script-include-returning-null-for-a-user-who-is-not-an/m-p/2012729.',
     trap: 'Giving staff admin, or taking the rule away, makes the form work and opens far more than it should: with no rule, anyone signed in gets an answer; an empty rule refuses everyone but admins; the cost lookup beside it has the same rule, which is right there',
