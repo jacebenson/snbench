@@ -9,6 +9,7 @@ import { startMock } from './mock.mjs'
 import { client } from '../lib/sn.mjs'
 import { runTask, tryLocks, taskLocks, drain, addUsage, rand, dodgy, blockedBy } from '../lib/run.mjs'
 import { lanePassword, setupLanes, findLanes, holdLane, releaseLane, takeLanes, pickedSet, pickSet } from '../lib/lanes.mjs'
+import { stopAgents, stopping } from '../lib/agents.mjs'
 import { selectSet, selectedSet } from '../tasks/v2/support.mjs'
 const exec = promisify(execFile)
 const bin = new URL('../bin/snbench.mjs', import.meta.url).pathname
@@ -78,6 +79,36 @@ test('a lane is held by one process; a dead holder\'s lane comes free', async ()
         releaseLane(other)
     } finally {
         releaseLane(lane)
+    }
+})
+
+test('a run waiting for a lane stops when it is told to', async () => {
+    const lane = { user_name: `snb_lane${rand()}`, sn: { instance: 'http://lanes.invalid' } }
+    const free = { ...lane, user_name: `snb_lane${rand()}` }
+    try {
+        assert.equal(holdLane(lane), true)
+        const waiting = assert.rejects(takeLanes([lane], 1, { wait: 20 }), /Stopped by SIGTERM while waiting for a lane/)
+        setTimeout(() => stopAgents('SIGTERM'), 50)
+        const late = new Promise((_, no) => setTimeout(() => no(new Error('still waiting two seconds after the signal')), 2000).unref())
+        await Promise.race([waiting, late])
+        await assert.rejects(takeLanes([free], 1), /Stopped by/, 'it takes no lane after the signal either')
+    } finally {
+        stopping.by = null
+        releaseLane(lane)
+        releaseLane(free)
+    }
+})
+
+test('--help prints the usage and does nothing else, whatever the command', async () => {
+    const mock = await startMock()
+    try {
+        for (const cmd of ['lanes', 'run', 'compare', 'clean']) for (const flag of ['--help', '-h']) {
+            const { stdout } = await exec(process.execPath, [bin, cmd, flag], { env: { ...process.env, SNB_INSTANCE: mock.url, SNB_USER: 'admin', SNB_PASSWORD: 'pw' } })
+            assert.match(stdout, /snbench lanes \[--count 3\]/, `${cmd} ${flag}`)
+        }
+        assert.equal((await findLanes(admin(mock.url), env(mock.url))).length, 0, 'no lane was made')
+    } finally {
+        await mock.close()
     }
 })
 

@@ -341,7 +341,7 @@ Platform history (audit, syslog, journal, events, and the harness's own captures
 
 ## Qualification
 
-The seven tickets added on 20 Dec 2026 have run only on the mock, and what is left to prove on an instance is in [NEXT-TICKETS.md](NEXT-TICKETS.md#built-so-far).
+The thirty tickets added on 20 Dec 2026 were each proved on an instance that day, as [NEXT-TICKETS.md](NEXT-TICKETS.md#built) says.
 
 Every other ticket was qualified live on a Brazil-family PDI on 6 Dec 2026: the oracle, acting as a
 lane user, scores 1 with the collateral check passing; the nop scores 0; teardown reports no
