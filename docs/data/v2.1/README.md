@@ -12,6 +12,6 @@ node bin/snbench.mjs report docs/data/v2.1/*-opus-5-5.json
   `rerun_reason` where one was written down.
 - `commit` is the snbench commit the run started on, and `resumed` lists each time it was picked up again.
 - `merged_runs`, on the snu files, names the separate runs that hold the tickets where a person confirms an install.
-- `regraded` marks an attempt graded again from its transcript.
+- `regraded` marks an attempt graded again without a rerun: when, why, the score it had and the check that had failed.
 - Local paths are replaced with `<path>` and instance names with `<instance>`. Transcripts are not published, as they hold
   whatever the agent read off the instance.

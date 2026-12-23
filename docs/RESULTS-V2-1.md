@@ -42,7 +42,7 @@ snbench is written by jsn's two main contributors, and jsn is one of the tools i
 | nex | 81.1 / **57.2** / 65.5 | 70.0 / **42.3** / 47.1 | 62.9 / **43.8** / 51.3 |
 | sn | 87.3 / **62.8** / 72.8 | 66.2 / **38.7** / 44.5 | 51.3 / **32.5** / 33.7 |
 | nowaikit | 84.9 / **57.2** / 69.5 | 60.2 / **36.2** / 44.1 | 49.6 / **29.4** / 32.2 |
-| snu | 83.8 / **52.0** / 69.7 | 60.7 / **36.6** / 45.3 | 51.1 / **30.5** / 33.9 |
+| snu | 83.8 / **52.0** / 69.7 | 60.7 / **36.6** / 45.3 | 51.8 / **30.9** / 34.4 |
 | onlyflows | 66.2 / **57.0** / 57.0 | 46.2 / **31.6** / 31.6 | 31.1 / **20.6** / 20.6 |
 | now-sdk | 82.2 / **29.3** / 68.7 | 65.6 / **21.2** / 41.3 | 45.1 / **13.6** / 29.6 |
 
@@ -81,7 +81,7 @@ Each cell is solved / **score** / uncapped score, in percent.
 | 1 | jsn | 59.8 [48, 72] | **51.1** [42, 60] | 51.4 [42, 61] | 88.9 | 40.0 | 59 | 2 | 162 | 0.04 |
 | 2 | nex | 62.9 [51, 75] | **43.8** [36, 52] | 51.3 [42, 60] | 100.0 | 11.1 | 41 | 18 | 185 | 0.05 |
 | 3 | sn | 51.3 [39, 64] | **32.5** [24, 41] | 33.7 [25, 42] | 0.0 | 0.0 | 40 | 4 | 114 | 0.03 |
-| 4 | snu | 51.1 [38, 63] | **30.5** [22, 39] | 33.9 [25, 43] | 0.0 | 5.6 | 33 | 8 | 142 | 0.05 |
+| 4 | snu | 51.8 [39, 64] | **30.9** [23, 39] | 34.4 [26, 44] | 0.0 | 5.6 | 33 | 8 | 142 | 0.05 |
 | 5 | nowaikit | 49.6 [38, 62] | **29.4** [22, 37] | 32.2 [24, 41] | 0.0 | 2.8 | 30 | 8 | 109 | 0.03 |
 | 6 | onlyflows | 31.1 [20, 43] | **20.6** [13, 29] | 20.6 [13, 29] | 22.2 | 0.0 | 22 | 0 | 78 | 0.03 |
 | 7 | now-sdk | 45.1 [34, 57] | **13.6** [9, 19] | 29.6 [21, 38] | 5.6 | 0.0 | 7 | 56 | 148 | 0.04 |
@@ -233,7 +233,7 @@ Each cell is the ticket's mean credit, as a percentage: over nine attempts for `
 | missing-sla | 65 | 37 | 55 | 55 | 55 | 55 | 8 |
 | nightly-job | 86 | 67 | 75 | 50 | 0 | 19 | 25 |
 | old-values | 0 | 33 | 25 | 58 | 33 | 67 | 8 |
-| parking-permit | 100 | 33 | 0 | 33 | 0 | 28 | 33 |
+| parking-permit | 100 | 33 | 0 | 33 | 0 | 55 | 33 |
 | portal-page | 50 | 25 | 0 | 25 | 0 | 50 | 8 |
 | recursive-br-loop | 60 | 40 | 40 | 80 | 40 | 60 | 13 |
 | release-night | 67 | 22 | 0 | 33 | 0 | 0 | 0 |
@@ -360,6 +360,11 @@ Several attempts ran at once, so the hours add up to more than the run took.
 - Eleven `typed-password` attempts were graded again from their transcripts on 22 Dec, as the check had not accepted an
   encrypted password: nex 3, now-sdk 2, OnlyFlows 2, snu 2, nowaikit 1 and sn 1. Each went from 0 to 0.25, or to 1 for the
   two on OnlyFlows. They carry `regraded`.
+- Six attempts were corrected on 24 Dec, as the check that nothing outside the ticket changed had counted the agent's own records as someone
+  else's ([#61](https://github.com/stephengharland/snbench/pull/61)). One score moved: snu's second `parking-permit` on Haiku went from 0 to
+  0.83, and snu on Haiku from 30.5 to 30.9. The other five had failed other required checks too and stay at 0: jsn's first `two-forms` on Opus,
+  and on Haiku nowaikit's first `key-loans`, OnlyFlows' second `child-table` and third `parking-permit`, and snu's third `parking-permit`. Three
+  more failures of the check were right and stand: two on snu and one on nex, all on Sonnet. The six carry `regraded`.
 - The script rule was tightened at the end of the run ([#55](https://github.com/stephengharland/snbench/pull/55)). The
   stored passes that ran a script were checked again with it, and none changed.
 - snu installs an app only after a person confirms it in the browser, so a person confirmed each one. One install, on Haiku's
