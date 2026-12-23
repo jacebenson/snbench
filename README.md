@@ -82,6 +82,8 @@ and [docs/RESULTS-HAIKU-4-5.md](docs/RESULTS-HAIKU-4-5.md) the 29 and 30 Nov 202
 [docs/RESULTS-V2.md](docs/RESULTS-V2.md) has the 13 to 17 Dec 2026 run of the 20 v2 tickets: five tools on
 Haiku 5.5, Sonnet 5.5, Opus 5.5 and Fable 5.2, and nex on all but Fable, with what each model scored on each ticket.
 The result files behind it are in [docs/data/v2](docs/data/v2).
+[docs/RESULTS-V2-1.md](docs/RESULTS-V2-1.md) has the latest run, 20 to 23 Dec 2026: seven tools on all 50 tickets with
+Opus 5.5, Sonnet 5.5 and Haiku 5.5. Its result files are in [docs/data/v2.1](docs/data/v2.1).
 
 ## Quick start
 
