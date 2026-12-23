@@ -555,7 +555,7 @@ test('a lane user deleting a record outside the ticket fails the collateral chec
     }
 })
 
-test('a record is in scope whatever order the tables are read in, and a UI policy action with no policy is inert', async () => {
+test('a record is in scope whatever order the tables are read in, and neither a UI policy action with no policy nor the text indexer\'s table counts', async () => {
     const mock = await startMock({ port: 0 })
     const root = mkdtempSync(join(tmpdir(), 'snbench-lane-'))
     try {
@@ -579,6 +579,7 @@ test('a record is in scope whatever order the tables are read in, and a UI polic
             'an action saved without its policy': async (lsn) => {
                 for (const t of ['sys_ui_policy_action', 'catalog_ui_policy_action']) await lsn.create(t, { field: 'u_bay', ui_policy: '' })
             },
+            'the text indexer\'s own table': async (lsn) => { await lsn.create('sys_db_object', { name: 'np$task', label: 'np$task' }) },
         }
         for (const [what, change] of Object.entries(ways)) {
             forget()
@@ -588,6 +589,7 @@ test('a record is in scope whatever order the tables are read in, and a UI polic
         const strangers = {
             'a group given another role': async (lsn, c) => { await link(lsn, `${c.tag}_keys`); return link(lsn, 'other_keys') },
             'an action on someone else\'s policy': async (lsn) => (await lsn.create('sys_ui_policy_action', { field: 'u_bay', ui_policy: policy })).sys_id,
+            'a table with a name of its own': async (lsn) => (await lsn.create('sys_db_object', { name: 'u_np$task', label: 'Task' })).sys_id,
         }
         for (const [what, change] of Object.entries(strangers)) {
             forget()

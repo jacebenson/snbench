@@ -11,5 +11,6 @@ node bin/snbench.mjs report docs/data/v2/*-opus-5-5.json
 - `app-from-source` was reworded part way through, so the runs that had already met it ran it again. Those attempts are in
   `attempts`, the ones they replaced are in `replaced` with the credit they had then, and `app_from_source_run` names the
   second run. The other runs met only the new wording.
+- `regraded` on an attempt says it was corrected later: when, why, the score it had and the check that had failed.
 - `blocked_by` marks an attempt that another attempt's business rule stopped.
 - Local paths are replaced with `<path>`. Transcripts are not published, as they hold whatever the agent read off the instance.
