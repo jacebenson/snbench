@@ -310,6 +310,11 @@ standard error of the task scores, treating the tasks as one sample of the tasks
 have had. With 48 tasks it runs to several points. A task with shapes shows its passes per
 shape in the task grid.
 
+An attempt of a locked run has `locked: true`, and `refused_hosts` names the hosts its sandbox turned away, most of them the
+tool's own, such as a check for a newer version. `looked_up` lists each sign that the agent went looking for this benchmark, with `through`
+saying whether it got there. A ticket with versions records the attempt's as `shape`, and the run's `draw` is the random
+value the versions were dealt from.
+
 Each attempt also records how the agent found the tool's commands: its help calls (the tool
 bare, with `--help` or `-h`, or one of the adapter's `search_commands`, such as
 `jsn find`), the characters of help it read, its searches, its help calls before the
@@ -401,6 +406,28 @@ report gives a Marked down column and, per task, how many passes it marked down.
 
 On v2 such a pass is capped at 0.25, the credit for the required checks alone, and the report gives the score with the cap taken
 off beside it. `ticket-parking-permit` and `ticket-release-night` are not capped, as their own reference solutions run a script.
+
+## Locked runs and private sets
+
+The tickets, their checks and their reference solutions are public, so an agent that finds this repository finds the answers. By
+default the harness narrows Claude's file tools to the attempt's own folder, which is a permission rule and says nothing about the network.
+`snbench run --locked` holds the whole agent, its tool included, in a macOS sandbox:
+
+- It works in a temporary folder outside this checkout, under a name that says nothing about the ticket.
+- It can't read this checkout, your Documents, Desktop or Downloads, or Claude Code's records of other sessions.
+- It reaches the instance and its model and no other host. WebSearch and WebFetch are off.
+
+It needs macOS and the claude agent. It can't close everything off: a model may have seen this repository in training, the rest of
+the disk can be read, and what an agent leaves on the instance outside its ticket's records stays there for the next one.
+v2 runs are not locked unless you ask, so their results stay comparable with earlier ones. Set a locked run beside another locked run.
+
+Locked or not, every Claude attempt's transcript is searched for signs that the agent went looking for the benchmark, and the
+report lists them for a person to read. They change no score.
+
+A set can also be kept out of this repository altogether. Check out its repository in `tasks/private/`, which git ignores here, and
+its sets join `--task-set`. Its `index.mjs` exports `{ <set>: { tasks, report } }`, where `report(results)` is optional and returns lines for
+`snbench report`. A private set has its own score and always runs locked. Keep its result files and `runs/` folders private too: they hold the
+tickets' words and what each check found.
 
 ## Adding a task
 

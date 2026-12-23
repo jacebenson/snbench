@@ -50,6 +50,8 @@ export const isJournal = (store, table, element) => own(table) && /^journal/.tes
 export const known = (store, table, data) => Object.fromEntries(Object.entries(data).filter(([k]) => /^sys_/.test(k) || entry(store, table, k)))
 export const defaults = (store, table) => Object.fromEntries(elements(store, table).map((k) => [k, field(store, table, k).default_value || '']))
 export const meta = (store, table) => ({ columns: Object.fromEntries(elements(store, table).map((k) => { const f = field(store, table, k); return [k, { name: k, label: f.column_label, type: f.internal_type, mandatory: f.mandatory === 'true' }] })) })
+// A unique column takes a value once. Blanks may repeat.
+export const taken = (store, table, id, data) => own(table) && elements(store, table).some((k) => data[k] && field(store, table, k).unique === 'true' && store.rows(table).some((r) => r.sys_id !== id && r[k] === String(data[k])))
 // Auditing is the table's own tick, not its parent's. With an inclusion list a field needs audit=true; without one, no_audit leaves it out.
 export function audits(store, table, element) {
     const t = row(store, 'sys_dictionary', (r) => r.name === table && !r.element), f = field(store, table, element)

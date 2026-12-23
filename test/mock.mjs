@@ -664,6 +664,7 @@ export function startMock({ port = 0 } = {}) {
                 // A real instance keeps only these two fields of a Table API insert into sys_remote_update_set.
                 if (req.method === 'POST' && !id && table === 'sys_remote_update_set') return send(201, { result: shape(store, table, write(store, table, null, { sys_id: json().sys_id, state: json().state }), p, base) })
                 if (req.method === 'POST' && !id && strangerAssigned(store, table, json())) return send(403, { error: { message: 'Operation Failed', detail: "Operation against file 'incident' was aborted by Business Rule 'Abort changes on group^6a2e9d1453e80010833addeeff7b124f'. Business Rule Stack:Abort changes on group" }, status: 'failure' })
+                if (['POST', 'PUT', 'PATCH'].includes(req.method) && own.taken(store, table, id, json())) return send(403, { error: { message: 'Operation Failed', detail: 'Unique Key violation detected by database' }, status: 'failure' })
                 if (req.method === 'POST' && !id) return send(201, { result: shape(store, table, write(store, table, null, json()), p, base) })
                 if ((req.method === 'PUT' || req.method === 'PATCH') && id) {
                     if (!store.table(table).get(id)) return notFound()

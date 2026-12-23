@@ -159,6 +159,9 @@ On a personal developer instance each ticket's reference fix scores 1 and a nop 
 one that misses a required check (emptying the condition, switching the query rule off, filtering to the caller's own
 requests, stopping the feed at the missing building), 0.25 for one that misses only the unstated requirement.
 
+Other small sets can be kept in a private repository, checked out in `tasks/private/`, so that no agent or model can read
+their tickets. See [Locked runs and private sets](../README.md#locked-runs-and-private-sets).
+
 ## Run
 
 The usual harness credentials (`SNB_INSTANCE`, `SNB_USER`/`SNB_PASSWORD` or the OAuth and token
